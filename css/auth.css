@@ -1,0 +1,48 @@
+/* Pages de connexion, compte et installation — charte Celene */
+:root{--cream:#fff8f1;--ink:#1d1d1b;--ink2:#46443f;--muted:#7c776b;--line:#ece4d9;--line2:#f4eee6;--taupe:#a59f8b;--taupe-soft:#f0ece2;--taupe-deep:#6f6955;--peach:#ffbaa1;--peach-soft:#ffe9e0;--sage:#4f6b5a;--sage-soft:#e5eee8;--danger:#b2452f;--danger-soft:#fde6df;--serif:'Martian Mono',ui-monospace,monospace;--sans:'DM Sans',system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:15px/1.55 var(--sans);color:var(--ink);background:var(--cream);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--ink);text-decoration-color:var(--taupe);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.auth{max-width:440px;margin:0 auto;padding:clamp(32px,9vh,90px) 20px 60px}
+.auth.wide{max-width:980px}
+.logo{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-bottom:28px}
+.logo svg{width:120px;height:auto}
+.logo span{font-family:var(--serif);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--taupe-deep)}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:28px}
+.card+.card{margin-top:18px}
+h1{font-family:var(--serif);font-weight:500;font-size:22px;line-height:1.2;text-transform:uppercase;letter-spacing:.01em;margin:0 0 6px}
+h2{font-family:var(--serif);font-weight:500;font-size:14px;text-transform:uppercase;letter-spacing:.02em;margin:0 0 14px}
+.lead{color:var(--muted);margin:0 0 22px;font-size:14px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:14px}
+label small{font-weight:500;color:var(--muted)}
+input,select{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 13px;background:#fff;font-size:16px;width:100%}
+input:focus,select:focus{outline:none;border-color:var(--taupe);box-shadow:0 0 0 4px var(--taupe-soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink2);text-decoration:none;white-space:nowrap}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+.btn.sm{height:34px;padding:0 14px;font-size:13px}
+.btn.danger{color:var(--danger)}
+.btn.full{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.msg{border-radius:12px;padding:12px 16px;margin-bottom:18px;font-size:14px}
+.msg.ok{background:var(--sage-soft);color:var(--sage)}
+.msg.err{background:var(--danger-soft);color:var(--danger)}
+.muted{color:var(--muted)}
+.note{font-size:13px;color:var(--muted);line-height:1.6}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td form{display:inline}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--taupe-soft);color:var(--taupe-deep);white-space:nowrap}
+.badge.off{background:var(--danger-soft);color:var(--danger)}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.tbl{overflow-x:auto}
+td select{height:36px;font-size:14px;width:auto}
+details summary{cursor:pointer;font-weight:600;font-size:13px}
+details[open] summary{margin-bottom:12px}
+pre{background:var(--line2);border-radius:10px;padding:14px;overflow-x:auto;font-size:12.5px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}.card{padding:22px 18px}table{font-size:13px}}
