@@ -28,6 +28,8 @@ if (!$me) fail('unauthenticated', 401);
 session_write_close(); /* évite de bloquer les requêtes parallèles */
 $UID = uid_of($me);
 $LVL = level_of($me);
+ensure_upgraded();
+$CENTRES = array_column(centres_of($me), null, 'id');
 $act = (string)($_GET['a'] ?? '');
 
 /* ---------- Fichiers importés (lecture) ---------- */
@@ -75,6 +77,8 @@ try {
           'id' => $UID, 'name' => $me['nom'], 'email' => $me['email'], 'avatarUrl' => initials_avatar($me['nom']),
           'isOwner' => (bool)$me['proprietaire'], 'canEdit' => $me['niveau'] === 'admin', 'level' => $me['niveau'],
         ],
+        'centres' => array_values(array_map(fn($c) => ['id' => $c['id'], 'nom' => $c['nom']], $CENTRES)),
+        'perCentre' => PER_CENTRE,
         'caps' => ['sample' => (bool)cfgv('ANTHROPIC_API_KEY', '') && $LVL >= LEVELS['interact'], 'assets' => true, 'uploadMax' => (int)cfgv('UPLOAD_MAX', 20 * 1024 * 1024)],
         'rev' => current_rev()]);
 
@@ -119,6 +123,11 @@ try {
       }
       out(['ok' => true]);
 
+    case 'network':
+      if ($LVL < LEVELS['admin']) fail('permission_denied', 403);
+      $m = preg_match('/^\d{4}-\d{2}$/', (string)($in->mois ?? '')) ? (string)$in->mois : date('Y-m', strtotime('first day of last month'));
+      out(network($m));
+
     case 'sample':
       if ($LVL < LEVELS['interact'] || !cfgv('ANTHROPIC_API_KEY', '')) fail('not_granted', 403);
       out(['text' => claude_sample((string)($in->prompt ?? ''))]);
@@ -140,11 +149,24 @@ function split_path($p): array {
   return $seg;
 }
 
+/* Partie du chemin soumise aux règles : sans le préfixe c/<centre>/ ; false si le centre n'est pas accessible
+   ou si une donnée propre aux centres est demandée hors d'un centre. */
+function inner(array $seg) {
+  global $CENTRES;
+  if ($seg[0] === 'c') {
+    if (count($seg) < 3 || !isset($CENTRES[$seg[1]]) || !in_array($seg[2], PER_CENTRE, true)) return false;
+    return array_slice($seg, 2);
+  }
+  if (in_array($seg[0], PER_CENTRE, true)) return false;
+  return $seg;
+}
 function rule(array $seg): array { return RULES[$seg[0]] ?? RULES['']; }
 
-function may_read(array $seg): bool { global $LVL; return $LVL >= LEVELS[rule($seg)['read']]; }
+function may_read(array $seg): bool { global $LVL; $seg = inner($seg); return $seg !== false && $LVL >= LEVELS[rule($seg)['read']]; }
 function may_write(array $seg): bool {
   global $LVL, $UID;
+  $seg = inner($seg);
+  if ($seg === false) return false;
   $r = rule($seg);
   if (isset($r['self']) && count($seg) === 2 && $seg[1] === $UID && $LVL >= LEVELS[$r['self']]) return true;
   return $LVL >= LEVELS[$r['write']];
@@ -289,4 +311,86 @@ function serve_file(string $f, string $type, int $size): void {
   while ($left > 0 && !feof($fp)) { $chunk = fread($fp, (int)min(65536, $left)); echo $chunk; $left -= strlen($chunk); flush(); }
   fclose($fp);
   exit;
+}
+
+/* ================= Vue réseau (co-fondatrices) ================= */
+function doc_get(string $path) {
+  $st = db()->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?'); $st->execute([$path]);
+  $d = $st->fetchColumn(); return $d === false ? null : json_decode($d);
+}
+function col_get(string $path): array {
+  $st = db()->prepare('SELECT path, data FROM ' . t('docs') . ' WHERE parent = ?'); $st->execute([$path]);
+  $o = []; foreach ($st as $r) { $p = explode('/', $r['path']); $o[end($p)] = json_decode($r['data']); } return $o;
+}
+function num_of($v): float { if (is_int($v) || is_float($v)) return (float)$v; $s = str_replace([' ', "\u{a0}", '€'], '', (string)$v); $s = str_replace(',', '.', $s); return is_numeric($s) ? (float)$s : 0.0; }
+function m_idx(string $m): int { return (int)substr($m, 0, 4) * 12 + (int)substr($m, 5, 2) - 1; }
+function dep_amount($x, string $m): float {
+  $a = num_of($x->montant ?? 0); $deb = (string)($x->debut ?? ''); if (!$deb) return 0;
+  $i = m_idx($m); $d = m_idx($deb); if ($i < $d) return 0;
+  if (!empty($x->fin) && $i > m_idx((string)$x->fin)) return 0;
+  $f = $x->frequence ?? 'mensuel';
+  if ($f === 'ponctuel') return $i === $d ? $a : 0;
+  if ($f === 'trimestriel') return ($i - $d) % 3 === 0 ? $a : 0;
+  if ($f === 'annuel') return ($i - $d) % 12 === 0 ? $a : 0;
+  return $a;
+}
+function network(string $mois): array {
+  global $CENTRES;
+  $annee = substr($mois, 0, 4);
+  $equipe = col_get('equipe');
+  $defSalles = [['id' => 's1', 'taux' => true], ['id' => 's2', 'taux' => true], ['id' => 's3', 'taux' => true], ['id' => 's4', 'taux' => true], ['id' => 's5', 'taux' => true], ['id' => 's6', 'taux' => true]];
+  $out = [];
+  foreach ($CENTRES as $id => $c) {
+    $base = 'c/' . $id . '/';
+    $cfg = doc_get($base . 'config/app');
+    $jours = $cfg && !empty($cfg->jours) ? count($cfg->jours) : 6;
+    $jIds = $cfg && !empty($cfg->jours) ? array_map(fn($j) => $j->id, $cfg->jours) : ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+    $cIds = $cfg && !empty($cfg->creneaux) ? array_map(fn($x) => $x->id, $cfg->creneaux) : ['am', 'pm'];
+    $salles = $cfg && !empty($cfg->salles) ? array_values(array_filter((array)$cfg->salles, fn($r) => !empty($r->taux))) : array_map(fn($r) => (object)$r, $defSalles);
+    $type = doc_get($base . 'planning/type');
+    $cells = $type && isset($type->cells) ? $type->cells : new stdClass();
+    $occ = 0; $tot = 0;
+    foreach ($salles as $r) foreach ($jIds as $j) foreach ($cIds as $k) {
+      $tot++; $key = $j . '_' . $k . '_' . $r->id;
+      $arr = isset($cells->$key) ? (array)$cells->$key : [];
+      foreach ($arr as $e) if (substr((string)$e, -1) !== '?') { $occ++; break; }
+    }
+    $rel = col_get($base . 'releves');
+    $recM = 0; $encM = 0; $recY = 0; $moisRel = 0;
+    foreach ($rel as $m => $r) {
+      $t = $r->totaux ?? null; if (!$t) continue;
+      if ($m === $mois) { $recM = num_of($t->total ?? 0); $encM = num_of($t->encaisse ?? 0); }
+      if (substr($m, 0, 4) === $annee && $m <= $mois) { $recY += num_of($t->total ?? 0); $moisRel++; }
+    }
+    $deps = col_get($base . 'depenses');
+    $depM = 0; $depY = 0;
+    foreach ($deps as $x) {
+      $depM += dep_amount($x, $mois);
+      for ($k = 1; $k <= (int)substr($mois, 5, 2); $k++) $depY += dep_amount($x, sprintf('%s-%02d', $annee, $k));
+    }
+    $freq = col_get($base . 'frequentation'); $pat = 0;
+    foreach ($freq as $d => $x) if (strpos((string)$d, $mois) === 0) $pat += num_of($x->patients ?? 0);
+    $team = 0;
+    foreach ($equipe as $p) {
+      if (($p->actif ?? true) === false || ($p->categorie ?? '') === 'accueil') continue;
+      if (!empty($p->dateSortie) && $p->dateSortie <= date('Y-m-d')) continue;
+      $cs = isset($p->centres) && is_array($p->centres) ? $p->centres : null;
+      if ($cs === null || !$cs || in_array($id, $cs, true)) $team++;
+    }
+    $out[] = ['id' => $id, 'nom' => $c['nom'], 'salles' => count($salles), 'occupation' => $tot ? $occ / $tot : null,
+      'recettes' => round($recM, 2), 'encaisse' => round($encM, 2), 'depenses' => round($depM, 2), 'resultat' => round($recM - $depM, 2),
+      'recettesAnnee' => round($recY, 2), 'depensesAnnee' => round($depY, 2), 'resultatAnnee' => round($recY - $depY, 2),
+      'patients' => $pat, 'equipe' => $team, 'releve' => isset($rel[$mois])];
+  }
+  $rec = col_get('recrutement'); $pipe = ['contact' => 0, 'process' => 0, 'envoi' => 0, 'signes' => 0];
+  foreach ($rec as $r) {
+    $st = $r->statut ?? '';
+    if ($st === '1 - En contact') $pipe['contact']++;
+    elseif ($st === '2 - En process') $pipe['process']++;
+    elseif ($st === '3b - Contrat à envoyer') $pipe['envoi']++;
+    if (!empty($r->dateSignature) && substr((string)$r->dateSignature, 0, 4) === $annee) $pipe['signes']++;
+  }
+  $actifs = 0;
+  foreach ($equipe as $p) if (($p->actif ?? true) !== false && ($p->categorie ?? '') !== 'accueil' && !(!empty($p->dateSortie) && $p->dateSortie <= date('Y-m-d'))) $actifs++;
+  return ['mois' => $mois, 'centres' => $out, 'recrutement' => $pipe, 'equipeTotale' => $actifs];
 }

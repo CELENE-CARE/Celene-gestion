@@ -32,6 +32,12 @@ const RULES = [
   'inscrits'     => ['read' => 'view',     'write' => 'admin', 'self' => 'interact'],
 ];
 
+/* Données propres à chaque centre : rangées sous c/<centre>/… dans la base.
+   Tout le reste (équipe, recrutement, communication, contacts, formation, événements, locaux…) est commun au réseau. */
+const PER_CENTRE = ['config', 'planning', 'absences', 'remplacements', 'notifs', 'frequentation',
+  'factu', 'releves', 'studio', 'depenses', 'finance'];
+const SCHEMA_VERSION = 2;
+
 const CONFIG_FILE = __DIR__ . '/config.php';
 
 function is_installed(): bool { return is_file(CONFIG_FILE); }
@@ -133,4 +139,52 @@ function initials_avatar(string $name): string {
   foreach (array_slice($parts, 0, 2) as $p) $ini .= mb_strtoupper(mb_substr($p, 0, 1));
   $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60" fill="#f0ece2"/><text x="30" y="38" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#6f6955" text-anchor="middle">' . h($ini ?: '?') . '</text></svg>';
   return 'data:image/svg+xml;base64,' . base64_encode($svg);
+}
+
+/* ---------- Centres ---------- */
+function new_centre_id(): string { return 'c' . bin2hex(random_bytes(4)); }
+
+/* Mise à niveau automatique de la base (passage multi-centres) : crée les tables des centres,
+   un premier centre, et y range les données existantes. Sans effet si c'est déjà fait. */
+function ensure_upgraded(): void {
+  static $done = false;
+  if ($done) return;
+  $done = true;
+  $pdo = db();
+  $st = $pdo->prepare('SELECT v FROM ' . t('meta') . " WHERE k = 'schema'");
+  $st->execute();
+  if ((int)$st->fetchColumn() >= SCHEMA_VERSION) return;
+  require_once __DIR__ . '/schema.php';
+  create_schema($pdo, cfgv('DB_PREFIX', 'celene_'));
+  $pdo->beginTransaction();
+  try {
+    $st = $pdo->query('SELECT v FROM ' . t('meta') . " WHERE k = 'schema' FOR UPDATE");
+    if ((int)$st->fetchColumn() >= SCHEMA_VERSION) { $pdo->commit(); return; }
+    $n = (int)$pdo->query('SELECT COUNT(*) FROM ' . t('centres'))->fetchColumn();
+    if ($n === 0) {
+      $id = new_centre_id();
+      $pdo->prepare('INSERT INTO ' . t('centres') . ' (id, nom, ordre, actif, cree) VALUES (?, ?, 1, 1, NOW())')->execute([$id, 'Centre principal']);
+      /* Les données déjà saisies appartiennent au premier centre */
+      $in = implode(',', array_fill(0, count(PER_CENTRE), '?'));
+      $pdo->prepare('UPDATE ' . t('docs') . " SET path = CONCAT('c/', ?, '/', path), parent = CONCAT('c/', ?, '/', parent) WHERE SUBSTRING_INDEX(path, '/', 1) IN ($in)")
+          ->execute(array_merge([$id, $id], PER_CENTRE));
+      /* Les comptes existants (hors co-fondatrices) sont rattachés à ce centre */
+      $pdo->prepare('INSERT IGNORE INTO ' . t('user_centres') . " (user_id, centre_id) SELECT id, ? FROM " . t('users') . " WHERE niveau <> 'admin'")->execute([$id]);
+    }
+    $pdo->exec('INSERT INTO ' . t('meta') . " (k, v) VALUES ('schema', " . SCHEMA_VERSION . ") ON DUPLICATE KEY UPDATE v = " . SCHEMA_VERSION);
+    $pdo->exec('UPDATE ' . t('meta') . " SET v = v + 1 WHERE k = 'rev'");
+    $pdo->commit();
+  } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+}
+
+function all_centres(bool $activeOnly = true): array {
+  return db()->query('SELECT * FROM ' . t('centres') . ($activeOnly ? ' WHERE actif = 1' : '') . ' ORDER BY ordre, nom')->fetchAll();
+}
+
+/* Centres visibles par un compte : tous pour une co-fondatrice, sinon ceux qui lui sont attribués. */
+function centres_of(array $u): array {
+  if ($u['niveau'] === 'admin') return all_centres();
+  $st = db()->prepare('SELECT c.* FROM ' . t('centres') . ' c JOIN ' . t('user_centres') . ' uc ON uc.centre_id = c.id WHERE uc.user_id = ? AND c.actif = 1 ORDER BY c.ordre, c.nom');
+  $st->execute([$u['id']]);
+  return $st->fetchAll();
 }

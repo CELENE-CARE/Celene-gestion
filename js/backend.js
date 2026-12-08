@@ -23,10 +23,25 @@
     });
   }
 
+  /* ---------- Centres : les données propres à un centre sont rangées sous c/<centre>/… ---------- */
+  var CTR = { list: [], cur: null, per: [], admin: false, scope: 'centre' };
+  try { CTR.scope = localStorage.getItem('celene-equipe-vue') === 'tous' ? 'tous' : 'centre'; } catch (e) {}
+  function mapPath(p) {
+    p = String(p).replace(/^\/+|\/+$/g, '');
+    var first = p.split('/')[0];
+    return (CTR.cur && CTR.per.indexOf(first) >= 0) ? 'c/' + CTR.cur + '/' + p : p;
+  }
+  /* Annuaire commun : en vue « ce centre », seules les personnes rattachées au centre (ou à aucun centre précis) apparaissent */
+  function scoped(spec, r) {
+    if (spec.t !== 'col' || spec.path !== 'equipe' || CTR.scope === 'tous' || !CTR.cur || !r || !r.docs) return r;
+    return { docs: r.docs.filter(function (d) { var c = d.data && d.data.centres; return !Array.isArray(c) || !c.length || c.indexOf(CTR.cur) >= 0; }) };
+  }
+
   /* ---------- Abonnements (onSnapshot) et rafraîchissement ---------- */
   var subs = {}, subSeq = 0, lastRev = null, pending = 0, writeSeq = 0, queue = [], qTimer = null, refreshing = false, pollTimer = null;
 
   function deliver(s, r) {
+    s.raw = r; r = scoped(s.spec, r);
     var key = JSON.stringify(r);
     if (s.last === key) return;
     s.last = key;
@@ -119,11 +134,15 @@
   Doc.prototype.onSnapshot = function (cb, eb) { return subscribe({ t: 'doc', path: this.path }, cb, eb); };
   Doc.prototype.collection = function (name) { return new Col(this.path + '/' + name); };
 
-  var DB = Object.freeze({ doc: function (p) { return new Doc(String(p).replace(/^\/+|\/+$/g, '')); }, collection: function (p) { return new Col(String(p).replace(/^\/+|\/+$/g, '')); } });
+  var DB = Object.freeze({ doc: function (p) { return new Doc(mapPath(p)); }, collection: function (p) { return new Col(mapPath(p)); } });
 
   /* ---------- Session et capacités ---------- */
   var ready = call('me').then(function (j) {
     lastRev = j.rev;
+    CTR.list = j.centres || []; CTR.per = j.perCentre || []; CTR.admin = j.user.level === 'admin';
+    var saved = null; try { saved = localStorage.getItem('celene-centre'); } catch (e) {}
+    CTR.cur = CTR.list.some(function (c) { return c.id === saved; }) ? saved : (CTR.list[0] ? CTR.list[0].id : null);
+    renderCentreBox();
     pollTimer = setTimeout(tick, POLL);
     return j;
   });
@@ -154,6 +173,38 @@
   function sampleFn() {
     return function (prompt) { return call('sample', { prompt: String(prompt || '') }).then(function (r) { return { text: r.text || '' }; }); };
   }
+
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function renderCentreBox() {
+    var box = document.getElementById('centrebox'); if (!box) return;
+    var cur = CTR.list.filter(function (c) { return c.id === CTR.cur; })[0];
+    if (!CTR.list.length) { box.innerHTML = '<div class="ctr-none">Aucun centre ne vous est attribué : demandez à une co-fondatrice.</div>'; return; }
+    var reseau = location.hash === '#reseau';
+    box.innerHTML = (CTR.admin ? '<a href="#reseau" class="ctr-net' + (reseau ? ' on' : '') + '"><span>Vue réseau</span><small>Tous les centres en un coup d\'œil</small></a>' : '') +
+      (CTR.list.length > 1
+        ? '<label class="ctr-sel"><span>Centre</span><select id="ctr-select" aria-label="Centre affiché">' + CTR.list.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === CTR.cur ? ' selected' : '') + '>' + esc(c.nom) + '</option>'; }).join('') + '</select></label>'
+        : '<div class="ctr-sel"><span>Centre</span><b>' + esc(cur ? cur.nom : '') + '</b></div>');
+    var sel = document.getElementById('ctr-select');
+    if (sel) sel.onchange = function () { window.celeneCentres.switchTo(sel.value); };
+  }
+  window.addEventListener('hashchange', renderCentreBox);
+  window.celeneCentres = {
+    list: function () { return CTR.list.slice(); },
+    current: function () { return CTR.list.filter(function (c) { return c.id === CTR.cur; })[0] || null; },
+    isAdmin: function () { return CTR.admin; },
+    scope: function () { return CTR.scope; },
+    setScope: function (v) {
+      CTR.scope = v === 'tous' ? 'tous' : 'centre';
+      try { localStorage.setItem('celene-equipe-vue', CTR.scope); } catch (e) {}
+      Object.keys(subs).forEach(function (k) { var s = subs[k]; if (s.spec.path === 'equipe' && s.raw) { s.last = null; deliver(s, s.raw); } });
+    },
+    switchTo: function (id) {
+      try { localStorage.setItem('celene-centre', id); } catch (e) {}
+      if (location.hash === '#reseau') location.hash = '';
+      location.reload();
+    },
+    network: function (mois) { return call('network', { mois: mois || '' }); }
+  };
 
   window.claude = Object.freeze({
     use: function (name) {

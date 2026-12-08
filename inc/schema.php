@@ -33,6 +33,19 @@ function create_schema(PDO $pdo, string $prefix): void {
     ts INT NOT NULL,
     KEY ip_idx (ip, ts)
   ) $o");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS {$prefix}centres (
+    id VARCHAR(40) NOT NULL PRIMARY KEY,
+    nom VARCHAR(190) NOT NULL,
+    ordre INT NOT NULL DEFAULT 0,
+    actif TINYINT(1) NOT NULL DEFAULT 1,
+    cree DATETIME NOT NULL
+  ) $o");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS {$prefix}user_centres (
+    user_id INT UNSIGNED NOT NULL,
+    centre_id VARCHAR(40) NOT NULL,
+    PRIMARY KEY (user_id, centre_id)
+  ) $o");
+  $pdo->exec("INSERT IGNORE INTO {$prefix}meta (k, v) VALUES ('schema', 0)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS {$prefix}assets (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     nom VARCHAR(255) NOT NULL,

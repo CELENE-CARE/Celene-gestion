@@ -6,6 +6,8 @@ require __DIR__ . '/inc/layout.php';
 
 $me = require_login_page();
 $pdo = db();
+ensure_upgraded();
+$C = t('centres'); $UC = t('user_centres');
 $U = t('users');
 $isAdmin = $me['niveau'] === 'admin';
 $ok = null; $err = null; $shown = null;
@@ -33,6 +35,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
 
+  if ($isAdmin && in_array($act, ['ctr_new', 'ctr_nom', 'ctr_actif', 'ctr_up'], true)) {
+    if ($act === 'ctr_new') {
+      $nom = trim((string)($_POST['nom'] ?? ''));
+      if (!$nom) $err = 'Donnez un nom au centre.';
+      else {
+        $id = new_centre_id();
+        $ordre = (int)$pdo->query("SELECT COALESCE(MAX(ordre), 0) + 1 FROM $C")->fetchColumn();
+        $pdo->prepare("INSERT INTO $C (id, nom, ordre, actif, cree) VALUES (?, ?, ?, 1, NOW())")->execute([$id, $nom, $ordre]);
+        /* Le nouveau centre reprend les réglages (salles, créneaux, menus, modèles) du premier centre : à ajuster ensuite dans Accès & paramètres */
+        $src = $pdo->query("SELECT id FROM $C WHERE id <> " . $pdo->quote($id) . " ORDER BY actif DESC, ordre LIMIT 1")->fetchColumn();
+        if ($src) {
+          $st = $pdo->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?'); $st->execute(['c/' . $src . '/config/app']);
+          $d = $st->fetchColumn();
+          if ($d !== false) $pdo->prepare('INSERT INTO ' . t('docs') . ' (path, parent, data, maj, par) VALUES (?, ?, ?, NOW(), ?)')->execute(['c/' . $id . '/config/app', 'c/' . $id . '/config', $d, uid_of($me)]);
+        }
+        $pdo->exec('UPDATE ' . t('meta') . " SET v = v + 1 WHERE k = 'rev'");
+        $ok = 'Centre « ' . $nom . ' » créé. Il reprend les salles et les créneaux du premier centre : ajustez-les dans Accès & paramètres une fois dans ce centre.';
+      }
+    } else {
+      $st = $pdo->prepare("SELECT * FROM $C WHERE id = ?"); $st->execute([(string)($_POST['cid'] ?? '')]); $ctr = $st->fetch();
+      if (!$ctr) $err = 'Centre introuvable.';
+      elseif ($act === 'ctr_nom') { $nom = trim((string)($_POST['nom'] ?? '')); if ($nom) { $pdo->prepare("UPDATE $C SET nom = ? WHERE id = ?")->execute([$nom, $ctr['id']]); $ok = 'Centre renommé.'; } }
+      elseif ($act === 'ctr_actif') {
+        $actifs = (int)$pdo->query("SELECT COUNT(*) FROM $C WHERE actif = 1")->fetchColumn();
+        if ((int)$ctr['actif'] && $actifs <= 1) $err = 'Il faut garder au moins un centre actif.';
+        else { $pdo->prepare("UPDATE $C SET actif = 1 - actif WHERE id = ?")->execute([$ctr['id']]); $ok = (int)$ctr['actif'] ? 'Centre masqué : ses données sont conservées.' : 'Centre réactivé.'; }
+      } elseif ($act === 'ctr_up') {
+        $all = $pdo->query("SELECT id FROM $C ORDER BY ordre, nom")->fetchAll(PDO::FETCH_COLUMN);
+        $i = array_search($ctr['id'], $all, true);
+        if ($i > 0) { [$all[$i - 1], $all[$i]] = [$all[$i], $all[$i - 1]]; foreach ($all as $k => $cid) $pdo->prepare("UPDATE $C SET ordre = ? WHERE id = ?")->execute([$k + 1, $cid]); }
+      }
+    }
+  }
+
+  if ($isAdmin && $act === 'centres_user') {
+    $st = $pdo->prepare("SELECT * FROM $U WHERE id = ?"); $st->execute([(int)($_POST['id'] ?? 0)]); $target = $st->fetch();
+    if ($target) {
+      $valid = array_column(all_centres(false), 'id');
+      $pick = array_values(array_intersect($valid, array_map('strval', (array)($_POST['centres'] ?? []))));
+      $pdo->prepare("DELETE FROM $UC WHERE user_id = ?")->execute([$target['id']]);
+      foreach ($pick as $cid) $pdo->prepare("INSERT INTO $UC (user_id, centre_id) VALUES (?, ?)")->execute([$target['id'], $cid]);
+      $ok = 'Centres de ' . $target['nom'] . ' enregistrés.';
+    }
+  }
+
   if ($isAdmin && in_array($act, ['creer', 'niveau', 'actif', 'reset', 'nom'], true)) {
     $target = null;
     if ($act !== 'creer') {
@@ -50,6 +97,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else {
           $tmp = temp_password();
           $pdo->prepare("INSERT INTO $U (email, nom, mdp, niveau, actif, cree) VALUES (?, ?, ?, ?, 1, NOW())")->execute([$email, $nom, password_hash($tmp, PASSWORD_DEFAULT), $niv]);
+          $newId = (int)$pdo->lastInsertId();
+          $act_c = all_centres();
+          $pick = count($act_c) === 1 ? [$act_c[0]['id']] : array_values(array_intersect(array_column($act_c, 'id'), array_map('strval', (array)($_POST['centres'] ?? []))));
+          foreach ($pick as $cid) $pdo->prepare("INSERT INTO $UC (user_id, centre_id) VALUES (?, ?)")->execute([$newId, $cid]);
           $shown = ['nom' => $nom, 'email' => $email, 'mdp' => $tmp];
           $ok = 'Compte créé.';
         }
@@ -94,11 +145,14 @@ $tok = h(csrf_token());
 <?php endif; ?>
 
 <?php if ($isAdmin):
-  $rows = $pdo->query("SELECT * FROM $U ORDER BY actif DESC, FIELD(niveau,'admin','interact','view'), nom")->fetchAll(); ?>
+  $rows = $pdo->query("SELECT * FROM $U ORDER BY actif DESC, FIELD(niveau,'admin','interact','view'), nom")->fetchAll();
+  $centres = all_centres(false); $actC = array_values(array_filter($centres, fn($c) => (int)$c['actif']));
+  $links = [];
+  foreach ($pdo->query("SELECT user_id, centre_id FROM $UC") as $l) $links[(int)$l['user_id']][] = $l['centre_id']; ?>
 <div class="card">
   <h2>Comptes de l'équipe <span class="muted" style="font-family:var(--sans);text-transform:none;letter-spacing:0;font-size:13px"><?= count($rows) ?></span></h2>
   <div class="tbl"><table>
-    <thead><tr><th>Personne</th><th>Niveau d'accès</th><th>Dernière connexion</th><th></th></tr></thead>
+    <thead><tr><th>Personne</th><th>Niveau d'accès</th><?php if (count($actC) > 1): ?><th>Centres</th><?php endif; ?><th>Dernière connexion</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($rows as $r): $self = (int)$r['id'] === (int)$me['id']; $lock = $r['proprietaire'] && !$me['proprietaire']; ?>
       <tr style="<?= (int)$r['actif'] ? '' : 'opacity:.55' ?>">
@@ -106,6 +160,10 @@ $tok = h(csrf_token());
         <td><?php if ($self || $lock): ?><?= h(LEVEL_LABELS[$r['niveau']] ?? $r['niveau']) ?><?php else: ?>
           <form method="post"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="niveau"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
           <select name="niveau" onchange="this.form.submit()" aria-label="Niveau d'accès de <?= h($r['nom']) ?>"><?php foreach (LEVEL_LABELS as $k => $l): ?><option value="<?= $k ?>" <?= $r['niveau'] === $k ? 'selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?></select></form><?php endif; ?></td>
+        <?php if (count($actC) > 1): ?><td><?php if ($r['niveau'] === 'admin'): ?><span class="muted">Tous</span><?php else: $mine = $links[(int)$r['id']] ?? []; ?>
+          <form method="post" class="ctr-pick"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="centres_user"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+          <?php foreach ($actC as $c): ?><label class="ck"><input type="checkbox" name="centres[]" value="<?= h($c['id']) ?>" <?= in_array($c['id'], $mine, true) ? 'checked' : '' ?> onchange="this.form.submit()"> <?= h($c['nom']) ?></label><?php endforeach; ?>
+          <?php if (!$mine): ?><div class="badge off" style="margin-top:4px">Aucun centre : pas d'accès</div><?php endif; ?></form><?php endif; ?></td><?php endif; ?>
         <td class="muted" style="white-space:nowrap"><?= $r['derniere_connexion'] ? h(date('d/m/Y H:i', strtotime($r['derniere_connexion']))) : 'jamais' ?></td>
         <td style="white-space:nowrap;text-align:right"><?php if (!$self && !$lock): ?>
           <form method="post" onsubmit="return confirm('Attribuer un nouveau mot de passe à <?= h(addslashes($r['nom'])) ?> ?')"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="reset"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn sm">Nouveau mot de passe</button></form>
@@ -120,10 +178,27 @@ $tok = h(csrf_token());
   <form method="post" class="grid2"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="creer">
     <label>Prénom et nom<input name="nom" required></label>
     <label>E-mail<input type="email" name="email" required></label>
+    <?php if (count($actC) > 1): ?><div style="grid-column:1/-1;margin-bottom:14px"><div style="font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Centres <span class="muted" style="font-weight:500">(inutile pour une co-fondatrice, qui voit tout)</span></div><div class="row"><?php foreach ($actC as $c): ?><label class="ck"><input type="checkbox" name="centres[]" value="<?= h($c['id']) ?>"> <?= h($c['nom']) ?></label><?php endforeach; ?></div></div><?php endif; ?>
     <label style="grid-column:1/-1">Niveau d'accès<select name="niveau"><?php foreach (LEVEL_LABELS as $k => $l): ?><option value="<?= $k ?>" <?= $k === 'view' ? 'selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?></select></label>
     <div style="grid-column:1/-1"><button class="btn primary">Créer le compte</button></div>
   </form>
   <p class="note" style="margin:14px 0 0">Un mot de passe provisoire est généré et affiché une seule fois. Le niveau d'accès protège les données : la comptabilité, les redevances, la communication et les comptes rendus d'entretien sont réservés aux co-fondatrices ; le recrutement et les modèles d'e-mails demandent au moins « assistante ». Le rôle affiché dans la plateforme (assistante, remplaçante, équipe soignante) se règle ensuite dans l'onglet Accès &amp; paramètres.</p>
+</div>
+<div class="card">
+  <h2>Centres <span class="muted" style="font-family:var(--sans);text-transform:none;letter-spacing:0;font-size:13px"><?= count($actC) ?> actif<?= count($actC) > 1 ? 's' : '' ?></span></h2>
+  <div class="tbl"><table><tbody>
+  <?php foreach ($centres as $i => $c): ?>
+    <tr style="<?= (int)$c['actif'] ? '' : 'opacity:.55' ?>">
+      <td><form method="post" class="row" style="flex-wrap:nowrap"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="ctr_nom"><input type="hidden" name="cid" value="<?= h($c['id']) ?>"><input name="nom" value="<?= h($c['nom']) ?>" aria-label="Nom du centre" style="max-width:320px"><button class="btn sm">Renommer</button></form></td>
+      <td style="white-space:nowrap;text-align:right">
+        <?php if ($i > 0): ?><form method="post"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="ctr_up"><input type="hidden" name="cid" value="<?= h($c['id']) ?>"><button class="btn sm" aria-label="Monter dans la liste">↑</button></form><?php endif; ?>
+        <form method="post"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="ctr_actif"><input type="hidden" name="cid" value="<?= h($c['id']) ?>"><button class="btn sm <?= (int)$c['actif'] ? 'danger' : '' ?>"><?= (int)$c['actif'] ? 'Masquer' : 'Réactiver' ?></button></form>
+      </td>
+    </tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+  <form method="post" class="row" style="margin-top:16px"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="ctr_new"><input name="nom" placeholder="Nom du nouveau centre, ex. Celene Lyon 6e" required style="flex:1;min-width:220px"><button class="btn primary">Ajouter un centre</button></form>
+  <p class="note" style="margin:14px 0 0">Chaque centre a son planning, ses salles, ses absences, ses redevances, ses dépenses et sa comptabilité. L'équipe, le recrutement, la communication, les contacts, la formation, les événements et les projets de locaux sont communs à tout le réseau. Un centre masqué n'apparaît plus, mais ses données sont conservées.</p>
 </div>
 <?php endif; ?>
 
