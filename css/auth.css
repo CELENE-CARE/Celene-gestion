@@ -46,3 +46,28 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 details[open] summary{margin-bottom:12px}
 pre{background:var(--line2);border-radius:10px;padding:14px;overflow-x:auto;font-size:12.5px}
 @media (max-width:640px){.grid2{grid-template-columns:1fr}.card{padding:22px 18px}table{font-size:13px}}
+
+/* Page de connexion — photo plein cadre et formulaire */
+.lg-body{background:var(--cream)}
+.lg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh;min-height:100dvh}
+.lg-photo{position:relative;margin:14px 0 14px 14px;border-radius:22px;overflow:hidden;background:#a59f8b url(../img/hero.jpg) 78% 70%/cover no-repeat}
+.lg-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(29,29,27,.42),rgba(29,29,27,.08) 55%,rgba(29,29,27,0)),linear-gradient(0deg,rgba(29,29,27,.38),rgba(29,29,27,0) 38%)}
+.lg-photo-in{position:relative;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(28px,4vw,48px);color:#fff}
+.lg-mark svg{width:clamp(130px,13vw,190px);height:auto;fill:#fff8f1}
+.lg-mark svg path{fill:#fff8f1}
+.lg-tag{margin:0;font-family:var(--serif);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#fff8f1;opacity:.92}
+.lg-form{display:flex;align-items:center;justify-content:center;padding:40px clamp(20px,5vw,72px)}
+.lg-box{width:100%;max-width:380px}
+.lg-box h1{font-size:30px;margin-bottom:8px}
+.lg-box .lead{margin-bottom:28px}
+.lg-box .btn{margin-top:8px;transition:background-color .15s ease,transform .16s ease}
+.lg-box .btn:active{transform:scale(.98)}
+@media (hover:hover){.lg-box .btn.primary:hover{background:#34332f}}
+.lg-help{margin:22px 0 0;padding-top:18px;border-top:1px solid var(--line)}
+@media (max-width:820px){
+  .lg{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .lg-photo{margin:10px 10px 0;min-height:240px;background-position:80% 72%}
+  .lg-tag{display:none}
+  .lg-form{align-items:flex-start;padding:28px 20px 40px}
+}
+@media (prefers-reduced-motion:reduce){.lg-box .btn{transition:none}}

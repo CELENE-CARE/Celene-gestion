@@ -46,18 +46,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-page_open('Connexion');
-?>
-<div class="card">
-  <h1>Connexion</h1>
-  <p class="lead">Accès réservé à l'équipe du centre Celene.</p>
-  <?php flash_box($info, $err); ?>
-  <form method="post">
-    <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
-    <label>E-mail<input type="email" name="email" value="<?= h($email) ?>" autocomplete="username" required autofocus></label>
-    <label>Mot de passe<input type="password" name="mdp" autocomplete="current-password" required></label>
-    <button class="btn primary full">Se connecter</button>
-  </form>
-  <p class="note" style="margin:18px 0 0">Mot de passe oublié ? Demandez à une co-fondatrice de vous en attribuer un nouveau.</p>
-</div>
-<?php page_close();
+security_headers();
+header('Content-Type: text/html; charset=utf-8');
+?><!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Connexion — Celene</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/auth.css"></head>
+<body class="lg-body">
+<main class="lg">
+  <section class="lg-photo" aria-hidden="true">
+    <div class="lg-photo-in">
+      <div class="lg-mark"><?= CELENE_LOGO ?></div>
+      <p class="lg-tag">Centre de santé des femmes · Paris</p>
+    </div>
+  </section>
+  <section class="lg-form">
+    <div class="lg-box">
+      <h1>Bonjour</h1>
+      <p class="lead">Accès réservé à l'équipe du centre Celene.</p>
+      <?php flash_box($info, $err); ?>
+      <form method="post">
+        <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+        <label>E-mail<input type="email" name="email" value="<?= h($email) ?>" autocomplete="username" required autofocus></label>
+        <label>Mot de passe<input type="password" name="mdp" autocomplete="current-password" required></label>
+        <button class="btn primary full">Se connecter</button>
+      </form>
+      <p class="note lg-help">Mot de passe oublié ? Demandez à une co-fondatrice de vous en attribuer un nouveau.</p>
+    </div>
+  </section>
+</main>
+</body></html>
