@@ -50,7 +50,7 @@ page_open('Connexion');
 ?>
 <div class="card">
   <h1>Connexion</h1>
-  <p class="lead">Accès réservé à l'équipe du centre Celene.</p>
+  <p class="lead">Accès réservé à l'équipe du centre Selene.</p>
   <?php flash_box($info, $err); ?>
   <form method="post">
     <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
