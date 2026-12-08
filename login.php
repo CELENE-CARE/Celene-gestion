@@ -72,7 +72,7 @@ header('Content-Type: text/html; charset=utf-8');
         <label>Mot de passe<input type="password" name="mdp" autocomplete="current-password" required></label>
         <button class="btn primary full">Se connecter</button>
       </form>
-      <p class="note lg-help">Mot de passe oublié ? Demandez à une co-fondatrice de vous en attribuer un nouveau.</p>
+      <p class="note lg-help"><a href="oubli.php">Mot de passe oublié ?</a></p>
     </div>
   </section>
 </main>

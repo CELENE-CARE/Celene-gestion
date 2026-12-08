@@ -36,7 +36,7 @@ const RULES = [
    Tout le reste (équipe, recrutement, communication, contacts, formation, événements, locaux…) est commun au réseau. */
 const PER_CENTRE = ['config', 'planning', 'absences', 'remplacements', 'notifs', 'frequentation',
   'factu', 'releves', 'studio', 'depenses', 'finance'];
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const CONFIG_FILE = __DIR__ . '/config.php';
 
@@ -187,4 +187,52 @@ function centres_of(array $u): array {
   $st = db()->prepare('SELECT c.* FROM ' . t('centres') . ' c JOIN ' . t('user_centres') . ' uc ON uc.centre_id = c.id WHERE uc.user_id = ? AND c.actif = 1 ORDER BY c.ordre, c.nom');
   $st->execute([$u['id']]);
   return $st->fetchAll();
+}
+
+/* ---------- Invitations et mots de passe par e-mail ---------- */
+function base_url(): string {
+  $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+  return (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir . '/';
+}
+
+/* Crée un lien à usage unique (invitation : 3 jours, mot de passe oublié : 2 heures). Seule l'empreinte est gardée en base. */
+function create_token(int $userId, string $kind): string {
+  $raw = bin2hex(random_bytes(24));
+  $pdo = db();
+  $pdo->prepare('DELETE FROM ' . t('tokens') . ' WHERE user_id = ? OR expires < ?')->execute([$userId, time()]);
+  $pdo->prepare('INSERT INTO ' . t('tokens') . ' (hash, user_id, kind, expires) VALUES (?, ?, ?, ?)')
+      ->execute([hash('sha256', $raw), $userId, $kind, time() + ($kind === 'invite' ? 72 : 2) * 3600]);
+  return $raw;
+}
+
+function find_token(string $raw): ?array {
+  if (!preg_match('/^[a-f0-9]{48}$/', $raw)) return null;
+  $st = db()->prepare('SELECT t.kind, t.expires, u.* FROM ' . t('tokens') . ' t JOIN ' . t('users') . ' u ON u.id = t.user_id WHERE t.hash = ? AND t.expires > ? AND u.actif = 1');
+  $st->execute([hash('sha256', $raw), time()]);
+  return $st->fetch() ?: null;
+}
+
+function send_mail(string $to, string $subject, string $body): bool {
+  $host = preg_replace('/^www\./', '', preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'localhost'));
+  $from = cfgv('MAIL_FROM', '') ?: 'noreply@' . $host;
+  $headers = "From: =?UTF-8?B?" . base64_encode('Celene') . "?= <$from>\r\n"
+    . "Reply-To: $from\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+  return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers, '-f' . $from);
+}
+
+/* Envoie l'invitation (nouveau compte) ou le lien de nouveau mot de passe. Renvoie [envoyé ?, lien]. */
+function send_access_link(array $u, string $kind, string $par = ''): array {
+  $link = base_url() . 'bienvenue.php?t=' . create_token((int)$u['id'], $kind);
+  $prenom = trim(explode(' ', (string)$u['nom'])[0]);
+  if ($kind === 'invite') {
+    $subject = 'Votre accès à la plateforme Celene';
+    $body = "Bonjour $prenom,\n\n" . ($par ? "$par vous a ouvert un accès à la plateforme de gestion du centre Celene." : 'Un accès à la plateforme de gestion du centre Celene vous a été ouvert.') . "\n\n"
+      . "Pour choisir votre mot de passe, cliquez sur ce lien (valable 3 jours) :\n$link\n\n"
+      . "Votre identifiant : {$u['email']}\nAdresse de la plateforme : " . base_url() . "\n\nÀ bientôt,\nL'équipe Celene\n";
+  } else {
+    $subject = 'Choisir un nouveau mot de passe — Celene';
+    $body = "Bonjour $prenom,\n\nPour choisir un nouveau mot de passe sur la plateforme Celene, cliquez sur ce lien (valable 2 heures) :\n$link\n\n"
+      . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.\n\nL'équipe Celene\n";
+  }
+  return [send_mail($u['email'], $subject, $body), $link];
 }

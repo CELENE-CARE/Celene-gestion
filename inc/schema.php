@@ -46,6 +46,13 @@ function create_schema(PDO $pdo, string $prefix): void {
     PRIMARY KEY (user_id, centre_id)
   ) $o");
   $pdo->exec("INSERT IGNORE INTO {$prefix}meta (k, v) VALUES ('schema', 0)");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS {$prefix}tokens (
+    hash CHAR(64) NOT NULL PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    expires INT NOT NULL,
+    KEY user_idx (user_id)
+  ) $o");
   $pdo->exec("CREATE TABLE IF NOT EXISTS {$prefix}assets (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     nom VARCHAR(255) NOT NULL,
