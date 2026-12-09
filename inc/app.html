@@ -552,6 +552,7 @@ const ROLES={
   assistante:{label:'Assistante',views:['accueil','planning','remplacements','equipe','recrutement','contrats']},
   equipe:{label:'Équipe soignante',views:['monespace','planning','equipe']},
   remplacante:{label:'Remplaçante',views:['remplacements','planning']},
+  investisseur:{label:'Investisseur',views:['reseau','point','accueil','planning','remplacements','equipe','recrutement','communication','contacts','formation','evenements','locaux','redevances','comptabilite']},
 };
 const CATS={medical:'Médical',paramedical:'Paramédical',accueil:'Accueil',autre:'Autre'};
 const DEFAULT_CONFIG={
@@ -614,10 +615,10 @@ const byNom=(a,b)=>norm(a.nom||a.prenom).localeCompare(norm(b.nom||b.prenom),'fr
 const initials=p=>((p.prenom||'')[0]||'')+((p.nom||'')[0]||'')||'?';
 const avatar=(p,cat)=>`<span class="av c-${cat||p.categorie||'autre'}" aria-hidden="true">${esc(initials(p).toUpperCase())}</span>`;
 const uidGen=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function realRole(){const r=S.roles[S.uid]?.role;if(r&&ROLES[r])return r;if(S.isOwner||S.canAdmin)return'cofondatrice';if(S.canWrite)return'assistante';return'equipe'}
+function realRole(){if(S.isInvestor)return'investisseur';const r=S.roles[S.uid]?.role;if(r&&ROLES[r])return r;if(S.isOwner||S.canAdmin)return'cofondatrice';if(S.canWrite)return'assistante';return'equipe'}
 function role(){const r=realRole();return(r==='cofondatrice'&&S.preview&&ROLES[S.preview])?S.preview:r}
 function navOrder(){const o=(cfg().nav&&cfg().nav.order)||[];const ids=VIEWS.map(v=>v.id);const base=ROLES.cofondatrice.views.concat(ids);const seq=o.filter(id=>ids.includes(id)).concat(base.filter(id=>!o.includes(id)));const r=seq.filter((id,i)=>seq.indexOf(id)===i);const ic=r.indexOf('contacts'),il=r.indexOf('locaux');if(ic>il&&il>=0){r.splice(ic,1);r.splice(il,0,'contacts')}['evenements','formation'].forEach(id=>{if(o.includes(id))return;const i=r.indexOf(id),ir=r.indexOf('contacts');if(ir>=0&&i>=0){r.splice(i,1);r.splice(r.indexOf('contacts')+1,0,id)}});return r}
-function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;const ord=navOrder();return ord.filter(id=>v.includes(id))}
+function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;const ord=navOrder();return ord.filter(id=>v.includes(id))}
 const canView=v=>roleViews(role()).includes(v);
 const isTeamR=()=>['equipe','remplacante'].includes(role());
 const canWriteData=()=>S.canWrite!==false&&!!S.db&&!(S.preview&&S.preview!==realRole());
@@ -656,7 +657,7 @@ async function boot(){
   const [db,user]=await Promise.all([claude.use('db').catch(()=>null),claude.use('user').catch(()=>null)]);
   S.db=db;S.user=user;
   if(user){
-    try{const me=await user.me();S.me=me;S.uid=me.id;S.isOwner=!!me.isOwner;S.canAdmin=!!me.canEdit}catch(e){}
+    try{const me=await user.me();S.me=me;S.uid=me.id;S.isOwner=!!me.isOwner;S.canAdmin=!!me.canEdit;S.isInvestor=me.level==='investor'}catch(e){}
     try{const c=await user.can('data.write');S.canWrite=c}catch(e){}
   }
   if(!db){S.noDb=true;setSync('err','Base de données indisponible');render();return}
@@ -716,7 +717,7 @@ function renderNav(){
   $('#nav').innerHTML=roleViews(r).filter(id=>id!=='point'&&id!=='reseau').map(id=>VIEWS.find(v=>v.id===id)).map(v=>`<a href="#${v.id}" class="${curView()===v.id?'on':''}">${ICONS[v.icon]}<span>${(r==='equipe'||r==='remplacante')&&v.labelEquipe?v.labelEquipe:v.label}</span>${v.id==='recrutement'&&nonTraitees?`<span class="count">${nonTraitees}</span>`:''}${v.id==='remplacements'&&isResp()&&(ensureNotifs(),notifUnread().length)?`<span class="count">${notifUnread().length}</span>`:''}</a>`).join('');
   const me=S.me;
   $('#who').innerHTML=(me?`<img alt="" src="${esc(me.avatarUrl)}"><div><b>${esc(me.name||'Vous')}</b><span class="muted">${ROLES[realRole()].label}${S.canWrite===false?' · lecture seule':''}</span></div>`:`<div class="muted">${ROLES[realRole()].label}</div>`)
-  ;$('#previewbox').innerHTML=(realRole()==='cofondatrice'?`<label class="muted" style="display:block;margin-top:12px;font-size:11.5px">Voir la plateforme comme<select class="in" id="preview" style="width:100%;margin-top:4px;height:30px;font-size:12.5px">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${role()===k?'selected':''}>${v.label}</option>`).join('')}</select></label>`:'');
+  ;$('#previewbox').innerHTML=(realRole()==='cofondatrice'?`<label class="muted" style="display:block;margin-top:12px;font-size:11.5px">Voir la plateforme comme<select class="in" id="preview" style="width:100%;margin-top:4px;height:30px;font-size:12.5px">${Object.entries(ROLES).filter(([k])=>k!=='investisseur').map(([k,v])=>`<option value="${k}" ${role()===k?'selected':''}>${v.label}</option>`).join('')}</select></label>`:'');
 }
 let afterHooks=[];function afterRender(){const h=afterHooks;afterHooks=[];h.forEach(f=>{try{f()}catch(e){console.error(e)}})}
 function pageHead(title,lead,actions){return `<div class="ph"><div><h1>${title}</h1>${lead?`<div class="lead">${lead}</div>`:''}</div><div class="actions">${actions||''}</div></div>`}
@@ -2037,7 +2038,7 @@ function vAcces(){
   resolveNames(ids.filter(i=>i!==S.uid));
   const eqList=Object.values(S.equipe).sort((a,b)=>(a.prenom||'').localeCompare(b.prenom||''));
   const rowsH=ids.map(id=>{const r=S.roles[id]||{};const isMe=id===S.uid;const nm=isMe?(S.me?.name||'Vous')+' (vous)':(S.profiles[id]?.name||'Personne non identifiée');const cur=r.role||(isMe&&S.isOwner?'cofondatrice':'');
-    return`<tr><td><b>${esc(nm)}</b>${S.inscrits[id]?.vu?`<div class="muted" style="font-size:12px">dernière visite ${frD(S.inscrits[id].vu)}</div>`:''}</td><td><select class="in" data-role="${esc(id)}" ${S.canAdmin?'':'disabled'}><option value="">Automatique</option>${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v.label}</option>`).join('')}</select></td><td><select class="in" data-link="${esc(id)}" ${S.canAdmin?'':'disabled'}><option value="">—</option>${eqList.map(p=>`<option value="${p.id}" ${r.equipeId===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select></td></tr>`}).join('');
+    return`<tr><td><b>${esc(nm)}</b>${S.inscrits[id]?.vu?`<div class="muted" style="font-size:12px">dernière visite ${frD(S.inscrits[id].vu)}</div>`:''}</td><td><select class="in" data-role="${esc(id)}" ${S.canAdmin?'':'disabled'}><option value="">Automatique</option>${Object.entries(ROLES).filter(([k])=>k!=='investisseur').map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v.label}</option>`).join('')}</select></td><td><select class="in" data-link="${esc(id)}" ${S.canAdmin?'':'disabled'}><option value="">—</option>${eqList.map(p=>`<option value="${p.id}" ${r.equipeId===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select></td></tr>`}).join('');
   const roleTbl=`<div class="tablewrap" style="max-height:none"><table class="data"><thead><tr><th></th><th>Page d'accueil</th><th>Planning</th><th>Équipe</th><th>Recrutement</th><th>Contrats & e-mails</th><th>Compta, redevances, point, locaux</th><th>Accès</th><th>Niveau de compte</th></tr></thead><tbody>
   <tr><td><b>Co-fondatrices</b></td><td>Tableau de bord complet</td><td>Modifier</td><td>Modifier</td><td>Modifier</td><td>Modifier</td><td>Voir & importer</td><td>Gérer</td><td>Co-fondatrice</td></tr>
   <tr><td><b>Assistante</b></td><td>Tableau de bord sans finances</td><td>Modifier</td><td>Modifier</td><td>Modifier</td><td>Modifier</td><td>—</td><td>—</td><td>Assistante ou remplaçante</td></tr>

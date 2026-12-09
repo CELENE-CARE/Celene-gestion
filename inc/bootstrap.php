@@ -9,6 +9,7 @@ const LEVEL_LABELS = [
   'admin'    => 'Co-fondatrice (accès complet)',
   'interact' => 'Assistante ou remplaçante (peut modifier)',
   'view'     => 'Équipe soignante (consultation)',
+  'investor' => 'Investisseur (voit tout, ne modifie rien)',
 ];
 
 /* Règles d'accès aux données, par collection (reprises de la plateforme d'origine).
@@ -125,7 +126,9 @@ function require_login_page(): array {
 }
 
 function uid_of(array $u): string { return 'u' . $u['id']; }
-function level_of(array $u): int { return LEVELS[$u['niveau']] ?? 1; }
+/* Lecture : un investisseur lit tout comme une co-fondatrice. Écriture : il ne peut rien modifier. */
+function level_of(array $u): int { return $u['niveau'] === 'investor' ? LEVELS['admin'] : (LEVELS[$u['niveau']] ?? 1); }
+function write_level_of(array $u): int { return $u['niveau'] === 'investor' ? 0 : (LEVELS[$u['niveau']] ?? 1); }
 
 function security_headers(): void {
   header('X-Content-Type-Options: nosniff');
@@ -183,7 +186,7 @@ function all_centres(bool $activeOnly = true): array {
 
 /* Centres visibles par un compte : tous pour une co-fondatrice, sinon ceux qui lui sont attribués. */
 function centres_of(array $u): array {
-  if ($u['niveau'] === 'admin') return all_centres();
+  if ($u['niveau'] === 'admin' || $u['niveau'] === 'investor') return all_centres();
   $st = db()->prepare('SELECT c.* FROM ' . t('centres') . ' c JOIN ' . t('user_centres') . ' uc ON uc.centre_id = c.id WHERE uc.user_id = ? AND c.actif = 1 ORDER BY c.ordre, c.nom');
   $st->execute([$u['id']]);
   return $st->fetchAll();

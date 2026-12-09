@@ -28,6 +28,7 @@ if (!$me) fail('unauthenticated', 401);
 session_write_close(); /* évite de bloquer les requêtes parallèles */
 $UID = uid_of($me);
 $LVL = level_of($me);
+$WLVL = write_level_of($me);
 ensure_upgraded();
 $CENTRES = array_column(centres_of($me), null, 'id');
 $act = (string)($_GET['a'] ?? '');
@@ -47,7 +48,7 @@ if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) fail('unauthenticated', 401, 'Jet
 
 /* ---------- Import de fichier (multipart) ---------- */
 if ($act === 'upload') {
-  if ($LVL < LEVELS['interact']) fail('not_granted', 403);
+  if ($WLVL < LEVELS['interact']) fail('not_granted', 403);
   $f = $_FILES['file'] ?? null;
   if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
     $e = $f['error'] ?? -1;
@@ -79,7 +80,7 @@ try {
         ],
         'centres' => array_values(array_map(fn($c) => ['id' => $c['id'], 'nom' => $c['nom']], $CENTRES)),
         'perCentre' => PER_CENTRE,
-        'caps' => ['sample' => (bool)cfgv('ANTHROPIC_API_KEY', '') && $LVL >= LEVELS['interact'], 'assets' => true, 'uploadMax' => (int)cfgv('UPLOAD_MAX', 20 * 1024 * 1024)],
+        'caps' => ['sample' => (bool)cfgv('ANTHROPIC_API_KEY', '') && $WLVL >= LEVELS['interact'], 'assets' => true, 'uploadMax' => (int)cfgv('UPLOAD_MAX', 20 * 1024 * 1024)],
         'rev' => current_rev()]);
 
     case 'rev':
@@ -115,7 +116,7 @@ try {
       out(['hits' => array_map(fn($r) => ['id' => 'u' . $r['id'], 'name' => $r['nom']], $st->fetchAll())]);
 
     case 'asset_delete':
-      if ($LVL < LEVELS['interact']) fail('not_granted', 403);
+      if ($WLVL < LEVELS['interact']) fail('not_granted', 403);
       $id = (string)($in->id ?? '');
       if (preg_match('/^[a-f0-9]{32}$/', $id)) {
         db()->prepare('DELETE FROM ' . t('assets') . ' WHERE id = ?')->execute([$id]);
@@ -129,7 +130,7 @@ try {
       out(network($m));
 
     case 'sample':
-      if ($LVL < LEVELS['interact'] || !cfgv('ANTHROPIC_API_KEY', '')) fail('not_granted', 403);
+      if ($WLVL < LEVELS['interact'] || !cfgv('ANTHROPIC_API_KEY', '')) fail('not_granted', 403);
       out(['text' => claude_sample((string)($in->prompt ?? ''))]);
   }
   fail('bad_request', 400, 'Action inconnue.');
@@ -164,7 +165,8 @@ function rule(array $seg): array { return RULES[$seg[0]] ?? RULES['']; }
 
 function may_read(array $seg): bool { global $LVL; $seg = inner($seg); return $seg !== false && $LVL >= LEVELS[rule($seg)['read']]; }
 function may_write(array $seg): bool {
-  global $LVL, $UID;
+  global $WLVL, $UID;
+  $LVL = $WLVL;
   $seg = inner($seg);
   if ($seg === false) return false;
   $r = rule($seg);

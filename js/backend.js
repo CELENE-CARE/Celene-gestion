@@ -139,7 +139,7 @@
   /* ---------- Session et capacités ---------- */
   var ready = call('me').then(function (j) {
     lastRev = j.rev;
-    CTR.list = j.centres || []; CTR.per = j.perCentre || []; CTR.admin = j.user.level === 'admin';
+    CTR.list = j.centres || []; CTR.per = j.perCentre || []; CTR.admin = j.user.level === 'admin' || j.user.level === 'investor';
     var saved = null; try { saved = localStorage.getItem('celene-centre'); } catch (e) {}
     CTR.cur = CTR.list.some(function (c) { return c.id === saved; }) ? saved : (CTR.list[0] ? CTR.list[0].id : null);
     renderCentreBox();
@@ -152,7 +152,7 @@
     return Object.freeze({
       me: function () { return Promise.resolve(Object.assign({}, me)); },
       id: function () { return Promise.resolve(me.id); },
-      can: function (what) { return Promise.resolve(what === 'data.write' ? me.level !== 'view' : me.level === 'admin'); },
+      can: function (what) { return Promise.resolve(what === 'data.write' ? (me.level === 'admin' || me.level === 'interact') : me.level === 'admin'); },
       profiles: function (ids) { return call('profiles', { ids: ids || [] }).then(function (r) { return r.profiles || {}; }); },
       search: function (q) { return call('search', { q: q || '' }).then(function (r) { return r.hits || []; }); }
     });

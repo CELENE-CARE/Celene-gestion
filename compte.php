@@ -84,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'creer') {
       $email = mb_strtolower(trim((string)($_POST['email'] ?? ''))); $nom = trim((string)($_POST['nom'] ?? '')); $niv = (string)($_POST['niveau'] ?? 'view');
       if (!$nom || !filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Indiquez un nom et une adresse e-mail valide.';
-      elseif (!isset(LEVELS[$niv])) $err = 'Niveau d\'accès inconnu.';
+      elseif (!isset(LEVEL_LABELS[$niv])) $err = 'Niveau d\'accès inconnu.';
       else {
         $st = $pdo->prepare("SELECT COUNT(*) FROM $U WHERE email = ?"); $st->execute([$email]);
         if ((int)$st->fetchColumn()) $err = 'Un compte existe déjà avec cet e-mail.';
@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     } elseif ($act === 'niveau') {
       $niv = (string)($_POST['niveau'] ?? '');
-      if (!isset(LEVELS[$niv])) $err = 'Niveau d\'accès inconnu.';
+      if (!isset(LEVEL_LABELS[$niv])) $err = 'Niveau d\'accès inconnu.';
       elseif ((int)$target['id'] === (int)$me['id'] && $niv !== 'admin') $err = 'Vous ne pouvez pas retirer vos propres droits de co-fondatrice.';
       else { $pdo->prepare("UPDATE $U SET niveau = ? WHERE id = ?")->execute([$niv, $target['id']]); $ok = 'Niveau d\'accès modifié pour ' . $target['nom'] . '.'; }
     } elseif ($act === 'actif') {
@@ -141,7 +141,7 @@ $tok = h(csrf_token());
 <?php endif; ?>
 
 <?php if ($isAdmin):
-  $rows = $pdo->query("SELECT * FROM $U ORDER BY actif DESC, FIELD(niveau,'admin','interact','view'), nom")->fetchAll();
+  $rows = $pdo->query("SELECT * FROM $U ORDER BY actif DESC, FIELD(niveau,'admin','interact','view','investor'), nom")->fetchAll();
   $centres = all_centres(false); $actC = array_values(array_filter($centres, fn($c) => (int)$c['actif']));
   $links = [];
   foreach ($pdo->query("SELECT user_id, centre_id FROM $UC") as $l) $links[(int)$l['user_id']][] = $l['centre_id']; ?>
@@ -156,7 +156,7 @@ $tok = h(csrf_token());
         <td><?php if ($self || $lock): ?><?= h(LEVEL_LABELS[$r['niveau']] ?? $r['niveau']) ?><?php else: ?>
           <form method="post"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="niveau"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
           <select name="niveau" onchange="this.form.submit()" aria-label="Niveau d'accès de <?= h($r['nom']) ?>"><?php foreach (LEVEL_LABELS as $k => $l): ?><option value="<?= $k ?>" <?= $r['niveau'] === $k ? 'selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?></select></form><?php endif; ?></td>
-        <?php if (count($actC) > 1): ?><td><?php if ($r['niveau'] === 'admin'): ?><span class="muted">Tous</span><?php else: $mine = $links[(int)$r['id']] ?? []; ?>
+        <?php if (count($actC) > 1): ?><td><?php if ($r['niveau'] === 'admin' || $r['niveau'] === 'investor'): ?><span class="muted">Tous</span><?php else: $mine = $links[(int)$r['id']] ?? []; ?>
           <form method="post" class="ctr-pick"><input type="hidden" name="csrf" value="<?= $tok ?>"><input type="hidden" name="act" value="centres_user"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
           <?php foreach ($actC as $c): ?><label class="ck"><input type="checkbox" name="centres[]" value="<?= h($c['id']) ?>" <?= in_array($c['id'], $mine, true) ? 'checked' : '' ?> onchange="this.form.submit()"> <?= h($c['nom']) ?></label><?php endforeach; ?>
           <?php if (!$mine): ?><div class="badge off" style="margin-top:4px">Aucun centre : pas d'accès</div><?php endif; ?></form><?php endif; ?></td><?php endif; ?>
