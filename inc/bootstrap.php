@@ -215,12 +215,44 @@ function find_token(string $raw): ?array {
   return $st->fetch() ?: null;
 }
 
-function send_mail(string $to, string $subject, string $body): bool {
+function send_mail(string $to, string $subject, string $text, ?string $html = null): bool {
   $host = preg_replace('/^www\./', '', preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'localhost'));
   $from = cfgv('MAIL_FROM', '') ?: 'noreply@' . $host;
-  $headers = "From: =?UTF-8?B?" . base64_encode('Celene') . "?= <$from>\r\n"
-    . "Reply-To: $from\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+  $head = "From: =?UTF-8?B?" . base64_encode('Celene') . "?= <$from>\r\nReply-To: $from\r\nMIME-Version: 1.0\r\n";
+  if ($html === null) {
+    $headers = $head . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+    $body = $text;
+  } else {
+    /* Texte + version mise en page, avec la bannière jointe dans le message (affichée sans téléchargement externe) */
+    $r = 'rel_' . bin2hex(random_bytes(8)); $a = 'alt_' . bin2hex(random_bytes(8));
+    $headers = $head . "Content-Type: multipart/related; boundary=\"$r\"\r\n";
+    $body = "--$r\r\nContent-Type: multipart/alternative; boundary=\"$a\"\r\n\r\n"
+      . "--$a\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text)) . "\r\n"
+      . "--$a\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "\r\n"
+      . "--$a--\r\n";
+    $img = dirname(__DIR__) . '/img/email-banner.jpg';
+    if (is_file($img)) $body .= "--$r\r\nContent-Type: image/jpeg; name=\"celene.jpg\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <banniere@celene>\r\nContent-Disposition: inline; filename=\"celene.jpg\"\r\n\r\n" . chunk_split(base64_encode((string)file_get_contents($img))) . "\r\n";
+    $body .= "--$r--\r\n";
+  }
   return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers, '-f' . $from);
+}
+
+/* Mise en page de l'e-mail : bannière Celene, texte, bouton, aux couleurs de la plateforme. */
+function mail_html(string $title, array $paras, string $btnLabel, string $link, array $infos, string $foot): string {
+  $p = ''; foreach ($paras as $x) $p .= '<p style="margin:0 0 16px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#46443f">' . $x . '</p>';
+  $inf = ''; foreach ($infos as $k => $v) $inf .= '<tr><td style="padding:6px 0;font:13px/1.4 Helvetica,Arial,sans-serif;color:#7c776b;width:150px">' . h($k) . '</td><td style="padding:6px 0;font:600 14px/1.4 Helvetica,Arial,sans-serif;color:#1d1d1b">' . h($v) . '</td></tr>';
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($title) . '</title></head>'
+    . '<body style="margin:0;padding:0;background:#fff8f1"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff8f1"><tr><td align="center" style="padding:28px 12px">'
+    . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #ece4d9;border-radius:22px;overflow:hidden">'
+    . '<tr><td><img src="cid:banniere@celene" width="560" alt="Celene — Centre de santé des femmes" style="display:block;width:100%;max-width:560px;height:auto;border:0"></td></tr>'
+    . '<tr><td style="padding:36px 40px 12px">'
+    . '<h1 style="margin:0 0 18px;font:500 22px/1.25 \'Courier New\',Courier,monospace;letter-spacing:.02em;text-transform:uppercase;color:#1d1d1b">' . h($title) . '</h1>' . $p
+    . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 28px"><tr><td style="border-radius:999px;background:#1d1d1b"><a href="' . h($link) . '" style="display:inline-block;padding:15px 30px;font:600 15px/1 Helvetica,Arial,sans-serif;color:#fff8f1;text-decoration:none;border-radius:999px">' . h($btnLabel) . '</a></td></tr></table>'
+    . ($inf ? '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid #f4eee6;padding-top:10px;margin-bottom:18px">' . $inf . '</table>' : '')
+    . '<p style="margin:0 0 8px;font:12.5px/1.6 Helvetica,Arial,sans-serif;color:#7c776b">Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :<br><a href="' . h($link) . '" style="color:#6f6955;word-break:break-all">' . h($link) . '</a></p>'
+    . '</td></tr><tr><td style="padding:18px 40px 32px;font:13px/1.6 Helvetica,Arial,sans-serif;color:#7c776b">' . $foot . '</td></tr></table>'
+    . '<p style="margin:18px 0 0;font:11px/1.5 \'Courier New\',Courier,monospace;letter-spacing:.08em;text-transform:uppercase;color:#a59f8b">Celene · Gestion du cabinet</p>'
+    . '</td></tr></table></body></html>';
 }
 
 /* Envoie l'invitation (nouveau compte) ou le lien de nouveau mot de passe. Renvoie [envoyé ?, lien]. */
@@ -229,13 +261,17 @@ function send_access_link(array $u, string $kind, string $par = ''): array {
   $prenom = trim(explode(' ', (string)$u['nom'])[0]);
   if ($kind === 'invite') {
     $subject = 'Votre accès à la plateforme Celene';
-    $body = "Bonjour $prenom,\n\n" . ($par ? "$par vous a ouvert un accès à la plateforme de gestion du centre Celene." : 'Un accès à la plateforme de gestion du centre Celene vous a été ouvert.') . "\n\n"
-      . "Pour choisir votre mot de passe, cliquez sur ce lien (valable 3 jours) :\n$link\n\n"
+    $intro = $par ? "$par vous a ouvert un accès à la plateforme de gestion du centre Celene." : 'Un accès à la plateforme de gestion du centre Celene vous a été ouvert.';
+    $text = "Bonjour $prenom,\n\n$intro\n\nPour choisir votre mot de passe, cliquez sur ce lien (valable 3 jours) :\n$link\n\n"
       . "Votre identifiant : {$u['email']}\nAdresse de la plateforme : " . base_url() . "\n\nÀ bientôt,\nL'équipe Celene\n";
+    $html = mail_html("Bienvenue $prenom", [h($intro), 'Choisissez votre mot de passe pour y accéder. Ce lien personnel est valable 3 jours.'],
+      'Choisir mon mot de passe', $link, ['Identifiant' => $u['email'], 'Adresse' => base_url()], 'À bientôt,<br>L\'équipe Celene');
   } else {
     $subject = 'Choisir un nouveau mot de passe — Celene';
-    $body = "Bonjour $prenom,\n\nPour choisir un nouveau mot de passe sur la plateforme Celene, cliquez sur ce lien (valable 2 heures) :\n$link\n\n"
+    $text = "Bonjour $prenom,\n\nPour choisir un nouveau mot de passe sur la plateforme Celene, cliquez sur ce lien (valable 2 heures) :\n$link\n\n"
       . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.\n\nL'équipe Celene\n";
+    $html = mail_html("Bonjour $prenom", ['Pour choisir un nouveau mot de passe sur la plateforme Celene, cliquez sur le bouton ci-dessous. Ce lien est valable 2 heures.'],
+      'Choisir un nouveau mot de passe', $link, ['Identifiant' => $u['email']], 'Si vous n\'êtes pas à l\'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.<br><br>L\'équipe Celene');
   }
-  return [send_mail($u['email'], $subject, $body), $link];
+  return [send_mail($u['email'], $subject, $text, $html), $link];
 }
