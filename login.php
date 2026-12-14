@@ -51,6 +51,7 @@ header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>Connexion — Celene</title>
+<link rel="icon" href="favicon.ico?v=1" sizes="any"><link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=1"><link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/auth.css?v=<?= filemtime(__DIR__ . '/css/auth.css') ?>"></head>
 <body class="lg-body">

@@ -7,6 +7,7 @@ function page_open(string $title, bool $wide = false): void {
   header('Content-Type: text/html; charset=utf-8');
   echo '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
   echo '<meta name="robots" content="noindex, nofollow"><title>' . h($title) . ' — Celene</title>';
+  echo '<link rel="icon" href="favicon.ico?v=1" sizes="any"><link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=1"><link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=1">';
   echo '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">';
   echo '<link rel="stylesheet" href="css/auth.css?v=' . @filemtime(__DIR__ . '/../css/auth.css') . '"></head><body><main class="auth' . ($wide ? ' wide' : '') . '">';
   echo '<div class="logo">' . CELENE_LOGO . '<span>Gestion du cabinet</span></div>';
