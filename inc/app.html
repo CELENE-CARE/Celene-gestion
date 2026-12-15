@@ -527,6 +527,7 @@ const ICONS={
   rempl:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></svg>',
   formation:'<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>',
   evenements:'<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
+  staff:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19c.7-3.2 2.9-5 5.5-5s4.8 1.8 5.5 5"/><path d="M14 14.6c.8-.4 1.6-.6 2.5-.6 2.3 0 4.2 1.6 4.8 4.5"/></svg>',
   comm:'<svg viewBox="0 0 24 24"><path d="M3 10v4h3l7 4V6l-7 4H3z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
 };
 const VIEWS=[
@@ -535,6 +536,7 @@ const VIEWS=[
   {id:'monespace',label:'Mon espace',icon:'accueil'},
   {id:'planning',label:'Planning des salles',icon:'planning'},
   {id:'remplacements',label:'Absences & remplacements',icon:'rempl',labelEquipe:'Remplacements'},
+  {id:'staff',label:'Staff',icon:'staff'},
   {id:'equipe',label:'Équipe',icon:'equipe'},
   {id:'recrutement',label:'Recrutement',icon:'recrutement'},
   {id:'formation',label:'Formation',icon:'formation'},
@@ -549,9 +551,9 @@ const VIEWS=[
   {id:'acces',label:'Accès & paramètres',icon:'acces'},
 ];
 const ROLES={
-  cofondatrice:{label:'Co-fondatrice',views:['reseau','accueil','planning','remplacements','equipe','recrutement','communication','contacts','formation','evenements','locaux','contrats','redevances','comptabilite','acces','point']},
-  assistante:{label:'Assistante',views:['accueil','planning','remplacements','equipe','recrutement','contrats']},
-  equipe:{label:'Équipe soignante',views:['monespace','planning','equipe']},
+  cofondatrice:{label:'Co-fondatrice',views:['reseau','accueil','planning','remplacements','staff','equipe','recrutement','communication','contacts','formation','evenements','locaux','contrats','redevances','comptabilite','acces','point']},
+  assistante:{label:'Assistante',views:['accueil','planning','remplacements','staff','equipe','recrutement','contrats']},
+  equipe:{label:'Équipe soignante',views:['monespace','planning','staff','equipe']},
   remplacante:{label:'Remplaçante',views:['remplacements','planning']},
   investisseur:{label:'Investisseur',views:['reseau','point','accueil','planning','remplacements','equipe','recrutement','communication','contacts','formation','evenements','locaux','redevances','comptabilite']},
 };
@@ -619,7 +621,7 @@ const uidGen=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2
 function realRole(){if(S.isInvestor)return'investisseur';const r=S.roles[S.uid]?.role;if(r&&ROLES[r])return r;if(S.isOwner||S.canAdmin)return'cofondatrice';if(S.canWrite)return'assistante';return'equipe'}
 function role(){const r=realRole();return(r==='cofondatrice'&&S.preview&&ROLES[S.preview])?S.preview:r}
 function navOrder(){const o=(cfg().nav&&cfg().nav.order)||[];const ids=VIEWS.map(v=>v.id);const base=ROLES.cofondatrice.views.concat(ids);const seq=o.filter(id=>ids.includes(id)).concat(base.filter(id=>!o.includes(id)));const r=seq.filter((id,i)=>seq.indexOf(id)===i);const ic=r.indexOf('contacts'),il=r.indexOf('locaux');if(ic>il&&il>=0){r.splice(ic,1);r.splice(il,0,'contacts')}['evenements','formation'].forEach(id=>{if(o.includes(id))return;const i=r.indexOf(id),ir=r.indexOf('contacts');if(ir>=0&&i>=0){r.splice(i,1);r.splice(r.indexOf('contacts')+1,0,id)}});return r}
-function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;const ord=navOrder();return ord.filter(id=>v.includes(id))}
+function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;if(v!==ROLES[r].views&&ROLES[r].views.includes('staff')&&!v.includes('staff')&&!(n.sansStaff||[]).includes(r))v=v.concat('staff');const ord=navOrder();return ord.filter(id=>v.includes(id))}
 const canView=v=>roleViews(role()).includes(v);
 const isTeamR=()=>['equipe','remplacante'].includes(role());
 const canWriteData=()=>S.canWrite!==false&&!!S.db&&!(S.preview&&S.preview!==realRole());
@@ -699,7 +701,7 @@ function render(){
   renderNav();
   const m=$('#main');
   const scroll=window.scrollY;
-  const fn={reseau:vReseau,accueil:vAccueil,monespace:vMonEspace,planning:vPlanning,remplacements:vRempl,equipe:vEquipe,recrutement:vRecrutement,contrats:vContrats,comptabilite:vCompta,redevances:vRedevances,bilan:vBilan,point:()=>typeof vPoint==='function'?vPoint():'<div class="skel">Chargement…</div>',locaux:vLocaux,contacts:vContacts,formation:vFormation,evenements:vEvenements,communication:vComm,acces:vAcces}[curView()];
+  const fn={reseau:vReseau,accueil:vAccueil,monespace:vMonEspace,planning:vPlanning,remplacements:vRempl,staff:vStaff,equipe:vEquipe,recrutement:vRecrutement,contrats:vContrats,comptabilite:vCompta,redevances:vRedevances,bilan:vBilan,point:()=>typeof vPoint==='function'?vPoint():'<div class="skel">Chargement…</div>',locaux:vLocaux,contacts:vContacts,formation:vFormation,evenements:vEvenements,communication:vComm,acces:vAcces}[curView()];
   let html='';
   try{html=fn()}catch(e){console.error(e);html=`<div class="empty"><b>Une erreur d'affichage est survenue</b>${esc(e.message)}</div>`}
   // conserver le focus des champs de recherche
@@ -1909,6 +1911,193 @@ function openLoc(id){
     <label class="full">Texte de l'annonce<textarea class="in" name="annonce" rows="5">${esc(x.annonce)}</textarea></label>
   </form>`,`${id?`<button class="btn danger" data-act="loc-del" data-id="${id}" style="margin-right:auto">Supprimer</button>`:''}<button class="btn" data-x>Annuler</button><button class="btn primary" data-submit="loc">Enregistrer</button>`);
 }
+
+/* ========================= STAFFS ========================= */
+const ST_JOURS=[[1,'lundi'],[2,'mardi'],[3,'mercredi'],[4,'jeudi'],[5,'vendredi']];
+const ST_RANGS=[[1,'1er'],[2,'2e'],[3,'3e'],[4,'4e'],[-1,'dernier']];
+const ST_TYPES=['Cas clinique','Retour de formation ou de congrès','Point d\'organisation','Question / demande d\'avis','Autre'];
+const ST_CLOT=[[0,'Jusqu\'au jour du staff'],[1,'Jusqu\'à la veille'],[2,'Jusqu\'à 2 jours avant'],[7,'Jusqu\'à une semaine avant']];
+const ST_DEF={series:[{id:'jeu',jour:4,rang:1,heure:''},{id:'lun',jour:1,rang:3,heure:''}],organisatrices:[],orgNoms:'Valentine et Johanna',cloture:1,lieu:''};
+S.st={sub:false,sess:{},ins:{},reglages:null,past:false,orgPick:null};
+function ensureStaff(){if(S.st.sub||!S.db)return;S.st.sub=true;
+  subCol('staff',S.db.collection('staff'),s=>{const m=docsToMap(s);S.st.reglages=m._reglages||null;delete m._reglages;S.st.sess=m});
+  subCol('staffinscr',S.db.collection('staffinscr'),s=>{S.st.ins=docsToMap(s)});
+}
+function stCfg(){const r=S.st.reglages||{};return Object.assign({},ST_DEF,r,{series:Array.isArray(r.series)&&r.series.length?r.series:ST_DEF.series,organisatrices:Array.isArray(r.organisatrices)?r.organisatrices:[]})}
+function stNth(y,m,jour,rang){
+  if(rang>0){const d=new Date(y,m,1,12);d.setDate(1+((jour-d.getDay()+7)%7)+(rang-1)*7);return d.getMonth()===m?isoD(d):null}
+  const d=new Date(y,m+1,0,12);d.setDate(d.getDate()-((d.getDay()-jour+7)%7));return isoD(d)}
+const stJour=j=>(ST_JOURS.find(x=>x[0]===+j)||[0,''])[1];
+const stRang=r=>(ST_RANGS.find(x=>x[0]===+r)||[0,''])[1];
+function stRythme(){return stCfg().series.map(se=>`${stRang(se.rang)} ${stJour(se.jour)}${se.heure?' à '+se.heure:''}`).join(' et ')+' de chaque mois'}
+function stSessions(){
+  const c=stCfg(),now=new Date(),out={};
+  for(let k=-6;k<=6;k++){const b=new Date(now.getFullYear(),now.getMonth()+k,1,12);
+    c.series.forEach(se=>{const d=stNth(b.getFullYear(),b.getMonth(),+se.jour,+se.rang);if(d){const id=d+'-'+se.id;out[id]={id,date:d,heure:se.heure||'',serie:se.id}}})}
+  Object.values(S.st.ins).forEach(i=>{const sid=i.session||String(i.id).split('__')[0];if(!out[sid]&&/^\d{4}-\d\d-\d\d/.test(sid))out[sid]={id:sid,date:i.date||sid.slice(0,10),heure:''}});
+  Object.values(S.st.sess).forEach(x=>{out[x.id]=Object.assign({},out[x.id]||{},x)});
+  return Object.values(out).filter(x=>x.date).sort((a,b)=>(a.date+(a.heure||'')).localeCompare(b.date+(b.heure||'')));
+}
+const stPreview=()=>S.preview&&S.preview!==realRole();
+const stOrg=()=>!!S.db&&!S.isInvestor&&!stPreview()&&(S.canAdmin||S.canWrite===true||stCfg().organisatrices.includes(S.uid));
+const stCanSign=()=>!!S.db&&!!S.uid&&!S.isInvestor&&!stPreview();
+function stClosed(x){return today()>addDays(x.date,-(+stCfg().cloture||0))}
+function stInsOf(id){return Object.values(S.st.ins).filter(i=>(i.session||String(i.id).split('__')[0])===id).sort((a,b)=>String(a.creeLe||'').localeCompare(String(b.creeLe||'')))}
+function stWhen(x){return frD(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
+
+function vStaff(){
+  ensureStaff();const c=stCfg(),org=stOrg();
+  const acts=(org?'<button class="btn" data-st="new">+ Staff supplémentaire</button>':'')+(S.canAdmin&&!S.isInvestor&&!stPreview()?'<button class="btn" data-st="cfg">Réglages</button>':'');
+  const head=pageHead('Staff',`Réunions de l'équipe soignante, organisées par ${esc(c.orgNoms||'les infirmières')}. Chaque soignante s'inscrit à l'avance en indiquant le sujet qu'elle présentera.`,acts);
+  if(notReady(['staff','staffinscr']))return head+'<div class="skel">Chargement…</div>';
+  const all=stSessions(),t=today();
+  const lim=addDays(t,S.st.plus?370:92);const upAll=all.filter(x=>x.date>=t),up=upAll.filter(x=>x.date<=lim),past=all.filter(x=>x.date<t&&(S.st.sess[x.id]||stInsOf(x.id).length)).reverse();
+  const nxt=up.find(x=>!x.annule);
+  const clot=(ST_CLOT.find(x=>x[0]===+c.cloture)||ST_CLOT[1])[1].toLowerCase();
+  const info=`<div class="st-info"><span><b>Rythme</b> ${esc(stRythme())}</span>${c.lieu?`<span><b>Lieu</b> ${esc(c.lieu)}</span>`:''}<span><b>Inscriptions</b> ouvertes ${esc(clot.replace(/^jusqu'/,"jusqu'"))}</span></div>`;
+  let h=head+dbBanner()+info;
+  if(nxt)h+=`<div class="h2s">Prochain staff</div>`+stCard(nxt,true);
+  const rest=up.filter(x=>x!==nxt);
+  if(rest.length)h+=`<div class="h2s">Staffs à venir</div><div class="st-list">${rest.map(x=>stCard(x)).join('')}</div>`;
+  if(upAll.length>up.length||S.st.plus)h+=`<div class="h2s"><button class="btn ghost sm" data-st="plus">${S.st.plus?'Afficher seulement les 3 prochains mois':'Afficher les mois suivants'}</button></div>`;
+  if(!up.length)h+=`<div class="empty"><b>Aucun staff prévu</b>${org?'Ajoutez une date avec « + Staff supplémentaire » ou réglez le rythme.':'Les prochaines dates apparaîtront ici.'}</div>`;
+  if(past.length)h+=`<div class="h2s"><button class="btn ghost sm" data-st="past">${S.st.past?'Masquer':'Afficher'} les staffs passés (${past.length})</button></div>${S.st.past?`<div class="st-list">${past.map(x=>stCard(x)).join('')}</div>`:''}`;
+  return h;
+}
+function stCard(x,big){
+  const ins=stInsOf(x.id),mine=ins.find(i=>i.uid&&i.uid===S.uid),closed=stClosed(x),org=stOrg(),isPast=x.date<today();
+  const min=ins.reduce((s,i)=>s+(+i.duree||0),0);
+  const rows=ins.map(i=>`<li><span class="av c-medical" aria-hidden="true">${esc(String(i.nom||'?').split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase())}</span><div class="st-who"><b>${esc(i.nom||'—')}</b>${i.type?` <span class="badge">${esc(i.type)}</span>`:''}${i.duree?` <span class="muted">${esc(i.duree)} min</span>`:''}<div>${esc(i.sujet||'')}</div>${i.details?`<div class="muted st-det">${esc(i.details)}</div>`:''}</div>${(org||(i.uid===S.uid&&!closed&&stCanSign()))?`<div class="st-ia">${i.uid===S.uid&&!closed?`<button class="btn ghost sm" data-st="me" data-id="${esc(x.id)}">Modifier</button>`:org?`<button class="btn ghost sm" data-st="edit-ins" data-id="${esc(i.id)}">Modifier</button>`:''}<button class="btn ghost sm" data-st="del-ins" data-id="${esc(i.id)}">Retirer</button></div>`:''}</li>`).join('');
+  let btn='';
+  if(x.annule)btn='';
+  else if(mine)btn=closed?'<span class="badge sage">Vous êtes inscrite</span>':`<span class="badge sage">Vous êtes inscrite</span>`;
+  else if(isPast)btn='';
+  else if(closed)btn='<span class="badge">Inscriptions closes</span>';
+  else if(stCanSign())btn=`<button class="btn primary" data-st="me" data-id="${esc(x.id)}">M'inscrire</button>`;
+  const orgB=org&&!isPast?`${!x.annule?`<button class="btn sm" data-st="add-ins" data-id="${esc(x.id)}">Inscrire une soignante</button>`:''}<button class="btn sm" data-st="sess" data-id="${esc(x.id)}">Modifier le staff</button>`:org?`<button class="btn sm" data-st="sess" data-id="${esc(x.id)}">Compte rendu</button>`:'';
+  const lieu=x.lieu||stCfg().lieu;
+  return `<div class="card st-card${big?' big':''}${x.annule?' off':''}">
+    <div class="st-top"><div><div class="st-date">${esc(stWhen(x))}</div><div class="muted">${[x.heure?esc(x.heure):'Horaire à préciser',lieu?esc(lieu):'',x.titre?esc(x.titre):''].filter(Boolean).join(' · ')}</div></div>
+    <div class="st-act">${x.annule?'<span class="badge red">Annulé</span>':''}${btn}</div></div>
+    ${x.ordre?`<div class="st-ordre"><b>Ordre du jour</b>${esc(x.ordre)}</div>`:''}
+    ${ins.length?`<div class="st-cnt muted">${ins.length} intervention${ins.length>1?'s':''}${min?` · environ ${min} min`:''}</div><ul class="st-ins">${rows}</ul>`:(x.annule||isPast)?'':`<div class="muted st-none">Personne n'est encore inscrite.</div>`}
+    ${x.cr?`<div class="st-ordre"><b>Compte rendu</b>${esc(x.cr)}</div>`:''}
+    ${orgB?`<div class="st-org">${orgB}</div>`:''}
+  </div>`;
+}
+function stSessById(id){return stSessions().find(x=>x.id===id)}
+function stEqNames(){return Object.values(S.equipe||{}).filter(p=>!p.sortie&&p.statut!=='inactif').map(p=>[p.prenom,p.nom].filter(Boolean).join(' ')).filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'))}
+function stInsForm(x,i,forOther){
+  i=i||{};
+  drawer(i.id&&!forOther?'Modifier l\'inscription':'Inscription au staff',`<form class="form" data-id="${esc(i.id||'')}" data-sess="${esc(x.id)}">
+    <p class="full muted" style="margin:0">Staff du ${esc(stWhen(x))}${x.heure?' à '+esc(x.heure):''}</p>
+    ${forOther?`<label class="full">Soignante<input class="in" name="nom" list="st-noms" value="${esc(i.nom||'')}" required placeholder="Prénom et nom"><datalist id="st-noms">${stEqNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>`:''}
+    <label class="full">De quoi allez-vous parler ?<input class="in" name="sujet" value="${esc(i.sujet||'')}" required placeholder="ex. Patiente de 52 ans, bouffées de chaleur résistantes au traitement"></label>
+    <label>Type d'intervention<select class="in" name="type"><option value="">—</option>${ST_TYPES.map(o=>`<option ${i.type===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+    <label>Durée estimée<select class="in" name="duree"><option value="">—</option>${[5,10,15,20,30].map(m=>`<option value="${m}" ${+i.duree===m?'selected':''}>${m} min</option>`).join('')}</select></label>
+    <label class="full">Précisions (facultatif)<textarea class="in" name="details" rows="4" placeholder="Ce que vous attendez de l'équipe, documents à prévoir…">${esc(i.details||'')}</textarea></label>
+    <p class="full muted" style="font-size:12.5px;margin:0">Pas de nom de patiente : seulement l'âge et le contexte.</p>
+  </form>`,`<button class="btn" data-x>Annuler</button><button class="btn primary" data-stok="ins">${esc(i.id?'Enregistrer':forOther?'Inscrire':'M\'inscrire')}</button>`);
+  $('#layer').onclick=stLayer;
+}
+function stSessForm(x){
+  const isAuto=/^\d{4}-\d\d-\d\d-/.test(x.id)&&!x.extra;
+  drawer(x.date<today()?'Staff passé':'Modifier le staff',`<form class="form" data-sess="${esc(x.id)}">
+    <label>Date<input class="in" type="date" name="date" value="${esc(x.date)}" required></label>
+    <label>Horaire<input class="in" name="heure" value="${esc(x.heure||'')}" placeholder="ex. 13h00 – 14h00"></label>
+    <label class="full">Lieu<input class="in" name="lieu" value="${esc(x.lieu||'')}" placeholder="${esc(stCfg().lieu||'ex. Salle de réunion')}"></label>
+    <label class="full">Titre (facultatif)<input class="in" name="titre" value="${esc(x.titre||'')}" placeholder="ex. Staff spécial ménopause"></label>
+    <label class="full">Ordre du jour / informations<textarea class="in" name="ordre" rows="3">${esc(x.ordre||'')}</textarea></label>
+    <label class="full">Compte rendu (après le staff)<textarea class="in" name="cr" rows="4">${esc(x.cr||'')}</textarea></label>
+    <label class="full check"><input type="checkbox" name="annule" ${x.annule?'checked':''}> Staff annulé</label>
+  </form>`,`${!isAuto&&S.st.sess[x.id]?`<button class="btn danger" data-stok="sess-del" style="margin-right:auto">Supprimer</button>`:''}<button class="btn" data-x>Annuler</button><button class="btn primary" data-stok="sess">Enregistrer</button>`);
+  $('#layer').onclick=stLayer;
+}
+function stCfgForm(){
+  const c=stCfg();S.st.orgPick=c.organisatrices.slice();resolveNames(S.st.orgPick);
+  const serie=(se,k)=>`<div class="sep">Staff mensuel n° ${k+1}</div>
+    <label>Semaine<select class="in" name="rang${k}">${ST_RANGS.map(([v,l])=>`<option value="${v}" ${+se.rang===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label>Jour<select class="in" name="jour${k}">${ST_JOURS.map(([v,l])=>`<option value="${v}" ${+se.jour===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="full">Horaire<input class="in" name="heure${k}" value="${esc(se.heure||'')}" placeholder="ex. 13h00 – 14h00"></label>`;
+  drawer('Réglages des staffs',`<form class="form" data-cfg="1">
+    ${c.series.map(serie).join('')}
+    <div class="sep">Organisation</div>
+    <label class="full">Organisé par (texte affiché)<input class="in" name="orgNoms" value="${esc(c.orgNoms||'')}"></label>
+    <label>Lieu habituel<input class="in" name="lieu" value="${esc(c.lieu||'')}" placeholder="ex. Salle de réunion"></label>
+    <label>Inscriptions<select class="in" name="cloture">${ST_CLOT.map(([v,l])=>`<option value="${v}" ${+c.cloture===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="full"><div class="flbl">Comptes des organisatrices</div><p class="muted" style="font-size:12.5px;margin:4px 0 8px">Ces comptes peuvent déplacer ou annuler un staff, inscrire une soignante et écrire le compte rendu, sans autre droit sur la plateforme.</p>
+      <div id="st-orgs"></div><input class="in" id="st-orgq" placeholder="Rechercher un compte (ex. Valentine)" autocomplete="off"><div id="st-orghits" class="pills" style="margin-top:6px"></div></div>
+    <p class="full muted" style="font-size:12.5px;margin:0">Changer le rythme déplace les dates à venir. Les staffs qui ont déjà des inscriptions restent à leur date.</p>
+  </form>`,`<button class="btn" data-x>Annuler</button><button class="btn primary" data-stok="cfg">Enregistrer</button>`);
+  stDrawOrgs();$('#layer').onclick=stLayer;
+  const q=$('#st-orgq');let tm;q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=q.value.trim();const box=$('#st-orghits');if(!box)return;if(v.length<2){box.innerHTML='';return}
+    S.user.search(v).then(hits=>{box.innerHTML='';hits.filter(hh=>!S.st.orgPick.includes(hh.id)).forEach(hh=>{S.profiles[hh.id]=hh;const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent='+ '+hh.name;b.onclick=()=>{S.st.orgPick.push(hh.id);q.value='';box.innerHTML='';stDrawOrgs()};box.appendChild(b)})}).catch(()=>{})},250)};
+}
+function stDrawOrgs(){const box=$('#st-orgs');if(!box)return;box.innerHTML=S.st.orgPick.length?S.st.orgPick.map(u=>`<span class="badge sage" style="margin:0 6px 6px 0">${esc(nameOf(u))} <button type="button" class="btn ghost sm" data-orgdel="${esc(u)}" aria-label="Retirer" style="height:18px;padding:0 4px;margin-left:4px">×</button></span>`).join(''):'<p class="muted" style="font-size:12.5px;margin:0 0 6px">Aucun compte désigné.</p>'}
+
+async function stLayer(e){
+  const t=e.target;
+  if(t.closest('[data-x]')){closeLayer();return}
+  const od=t.closest('[data-orgdel]');if(od){S.st.orgPick=S.st.orgPick.filter(u=>u!==od.dataset.orgdel);stDrawOrgs();return}
+  const ok=t.closest('[data-stok]');if(!ok)return;const kind=ok.dataset.stok;const form=$('#layer form');if(!form)return;
+  if(kind!=='sess-del'&&!form.reportValidity())return;const o=formData(form);
+  if(kind==='ins'){
+    const x=stSessById(form.dataset.sess);if(!x)return;let id=form.dataset.id;const forOther='nom' in o;
+    if(!id)id=forOther?x.id+'__x'+Date.now().toString(36):x.id+'__'+S.uid;
+    const prev=S.st.ins[id]||{};
+    const doc=Object.assign({},prev,{session:x.id,date:x.date,sujet:o.sujet,type:o.type,duree:o.duree?+o.duree:'',details:o.details,maj:new Date().toISOString()});delete doc.id;
+    if(forOther){doc.nom=o.nom;if(!prev.uid)doc.uid='';doc.inscritPar=S.uid}else{doc.uid=prev.uid||S.uid;if(!prev.nom)doc.nom=S.me?.name||'Moi'}
+    if(!prev.creeLe)doc.creeLe=new Date().toISOString();
+    S.st.ins[id]=Object.assign({id},doc);closeLayer();render();write('staffinscr/'+id,()=>S.db.doc('staffinscr/'+id).set(doc),'inscription au staff');toast(forOther?'Inscription enregistrée.':'Vous êtes inscrite au staff.');return}
+  if(kind==='sess'){
+    const x=stSessById(form.dataset.sess)||{id:form.dataset.sess};const id=x.id;
+    const doc=Object.assign({},S.st.sess[id]||{},{date:o.date,heure:o.heure,lieu:o.lieu,titre:o.titre,ordre:o.ordre,cr:o.cr,annule:!!o.annule,maj:new Date().toISOString()});delete doc.id;
+    if(!/^\d{4}-\d\d-\d\d-/.test(id)||x.extra)doc.extra=true;
+    S.st.sess[id]=Object.assign({id},doc);closeLayer();render();write('staff/'+id,()=>S.db.doc('staff/'+id).set(doc),'staff');return}
+  if(kind==='sess-del'){
+    const id=form.dataset.sess;if(stInsOf(id).length){toast('Retirez d\'abord les inscriptions, ou cochez « Staff annulé ».',1);return}
+    delete S.st.sess[id];closeLayer();render();write('staff/'+id,()=>S.db.doc('staff/'+id).delete(),'staff');return}
+  if(kind==='cfg'){
+    const c=stCfg();const series=c.series.map((se,k)=>({id:se.id,rang:+o['rang'+k],jour:+o['jour'+k],heure:o['heure'+k]||''}));
+    const doc={series,orgNoms:o.orgNoms,lieu:o.lieu,cloture:+o.cloture,organisatrices:S.st.orgPick.slice(),maj:new Date().toISOString()};
+    S.st.reglages=doc;closeLayer();render();write('staff/_reglages',()=>S.db.doc('staff/_reglages').set(doc),'réglages des staffs');toast('Réglages enregistrés.');return}
+}
+document.getElementById('main').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-st]');if(!b)return;const k=b.dataset.st,id=b.dataset.id;
+  if(k==='past'){S.st.past=!S.st.past;render();return}
+  if(k==='plus'){S.st.plus=!S.st.plus;render();return}
+  if(k==='cfg'){stCfgForm();return}
+  if(k==='new'){const d=addDays(today(),7);stSessForm({id:'x'+Date.now().toString(36),date:d,heure:'',extra:true});return}
+  if(k==='sess'){const x=stSessById(id);if(x)stSessForm(x);return}
+  if(k==='me'){const x=stSessById(id);if(!x)return;const mine=stInsOf(id).find(i=>i.uid===S.uid);stInsForm(x,mine,false);return}
+  if(k==='add-ins'){const x=stSessById(id);if(x)stInsForm(x,null,true);return}
+  if(k==='edit-ins'){const i=S.st.ins[id];if(!i)return;const x=stSessById(i.session||id.split('__')[0]);if(x)stInsForm(x,i,i.uid!==S.uid);return}
+  if(k==='del-ins'){const i=S.st.ins[id];if(!i)return;if(!await confirmBox('Retirer cette inscription ?',`${i.nom||''} — ${i.sujet||''}`,'Retirer',true))return;
+    delete S.st.ins[id];render();write('staffinscr/'+id,()=>S.db.doc('staffinscr/'+id).delete(),'inscription au staff');return}
+});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.st-info{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:var(--ink2);margin:0 0 22px}
+.st-info b{font-weight:600;color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.06em;margin-right:6px}
+.st-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:14px;margin-bottom:26px}
+.st-card{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.st-card.big{margin-bottom:26px;border-color:var(--accent);box-shadow:0 1px 0 var(--accent)}
+.st-card.off{opacity:.6}
+.st-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.st-date{font-family:var(--serif);font-size:19px;margin-bottom:2px}.st-date::first-letter{text-transform:uppercase}
+.st-card.big .st-date{font-size:24px}
+.st-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.st-ins{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.st-ins li{display:flex;gap:10px;align-items:flex-start;padding-top:10px;border-top:1px solid var(--line)}
+.st-who{flex:1;min-width:0;font-size:13.5px;line-height:1.5}
+.st-det{font-size:12.5px;white-space:pre-wrap}
+.st-ia{display:flex;gap:4px;flex-shrink:0}
+.st-cnt{font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.st-none{font-size:13px}
+.st-ordre{font-size:13px;background:var(--stone-soft);border-radius:var(--r2);padding:10px 12px;white-space:pre-wrap;line-height:1.55}
+.st-ordre b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
+.st-org{display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+@media(max-width:760px){.st-ins li{flex-wrap:wrap}.st-ia{width:100%;justify-content:flex-end}.st-card.big .st-date{font-size:20px}}
+</style>`);
 
 /* ========================= BOARD DE CONTACTS ========================= */
 const BC_DEF=['Institutions','Professionnels de santé',"Réseau d'adressage",'Recrutement','Opérationnel','Réseau professionnel'];

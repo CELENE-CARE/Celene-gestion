@@ -31,12 +31,16 @@ const RULES = [
   'roles'        => ['read' => 'view',     'write' => 'admin'],
   'config'       => ['read' => 'view',     'write' => 'admin'],
   'inscrits'     => ['read' => 'view',     'write' => 'admin', 'self' => 'interact'],
+  /* Staffs : dates gérées par l'admin, l'assistante et les organisatrices désignées ;
+     chaque soignante écrit sa propre inscription (identifiant <staff>__<son compte>). */
+  'staff'        => ['read' => 'view',     'write' => 'interact'],
+  'staffinscr'   => ['read' => 'view',     'write' => 'interact'],
 ];
 
 /* Données propres à chaque centre : rangées sous c/<centre>/… dans la base.
    Tout le reste (équipe, recrutement, communication, contacts, formation, événements, locaux…) est commun au réseau. */
 const PER_CENTRE = ['config', 'planning', 'absences', 'remplacements', 'notifs', 'frequentation',
-  'factu', 'releves', 'studio', 'depenses', 'finance'];
+  'factu', 'releves', 'studio', 'depenses', 'finance', 'staff', 'staffinscr'];
 const SCHEMA_VERSION = 3;
 
 const CONFIG_FILE = __DIR__ . '/config.php';

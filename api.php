@@ -167,11 +167,28 @@ function may_read(array $seg): bool { global $LVL; $seg = inner($seg); return $s
 function may_write(array $seg): bool {
   global $WLVL, $UID;
   $LVL = $WLVL;
+  $full = $seg;
   $seg = inner($seg);
   if ($seg === false) return false;
   $r = rule($seg);
   if (isset($r['self']) && count($seg) === 2 && $seg[1] === $UID && $LVL >= LEVELS[$r['self']]) return true;
+  if ($seg[0] === 'staff' || $seg[0] === 'staffinscr') {
+    if ($LVL < LEVELS['view'] || count($seg) !== 2) return false;
+    if ($seg[0] === 'staff' && $seg[1] === '_reglages') return $LVL >= LEVELS['admin'];
+    if ($LVL >= LEVELS['interact'] || staff_organiser($full)) return true;
+    if ($seg[0] === 'staffinscr') { $p = explode('__', $seg[1]); return count($p) === 2 && $p[1] === $UID; }
+    return false;
+  }
   return $LVL >= LEVELS[$r['write']];
+}
+/* Organisatrices des staffs : comptes désignés dans les réglages du centre */
+function staff_organiser(array $full): bool {
+  global $UID;
+  $pre = $full[0] === 'c' ? 'c/' . $full[1] . '/' : '';
+  $st = db()->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?');
+  $st->execute([$pre . 'staff/_reglages']);
+  $d = json_decode((string)$st->fetchColumn(), true);
+  return is_array($d) && in_array($UID, (array)($d['organisatrices'] ?? []), true);
 }
 
 function run_query($q): array {
