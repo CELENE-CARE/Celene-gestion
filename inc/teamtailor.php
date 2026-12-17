@@ -164,8 +164,8 @@ function tt_sync_batch(string $uid, bool $restart): array {
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
   $run['candidatures'] += count($apps); $run['nouveaux'] += $new; $run['misAJour'] += $upd; $run['etapesChangees'] += $moved; $run['lots']++;
   $run['next'] = $url ?: '';
-  if (!$url) { $run['phase'] = 'notes'; $run['next'] = $base . '/v1/notes?include=user&page%5Bsize%5D=30&sort=-created-at'; secret_set('tt_run', json_encode($run));
-    return ['ok' => true, 'candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'done' => false, 'etape' => 'commentaires']; }
+  if (!$url) { $run['phase'] = 'msgs'; $run['next'] = 'go'; $run['off'] = 0; $run['ids'] = tt_active_ids(); secret_set('tt_run', json_encode($run));
+    return ['ok' => true, 'candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'done' => false, 'etape' => 'messages']; }
   $done = false;
   secret_set('tt_run', json_encode($run));
   $res = ['candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'done' => $done];
@@ -268,7 +268,7 @@ function tt_active_ids(): array {
   return $ids;
 }
 function tt_msgs_batch(array $run, string $key, string $base): array {
-  $ids = (array)($run['ids'] ?? []); $off = (int)($run['off'] ?? 0); $chunk = array_slice($ids, $off, 20); $found = [];
+  $ids = (array)($run['ids'] ?? []); $off = (int)($run['off'] ?? 0); $chunk = array_slice($ids, $off, 12); $found = []; $notesFound = [];
   foreach ($chunk as $cid) {
     $url = $base . '/v1/candidates/' . rawurlencode($cid) . '/activities?page%5Bsize%5D=30'; $last = null; $p = 0;
     while ($url && $p < 4) {
@@ -278,6 +278,20 @@ function tt_msgs_batch(array $run, string $key, string $base): array {
       $url = $r['json']['links']['next'] ?? null; $p++; usleep(220000);
     }
     $found[$cid] = $last;
+    /* commentaires de ce candidat */
+    $nurl = $base . '/v1/notes?filter%5Bcandidate%5D=' . rawurlencode($cid) . '&include=user&page%5Bsize%5D=30'; $q = 0; $ns = [];
+    while ($nurl && $q < 3) {
+      $r = tt_get($nurl, $key); if (!$r['ok']) break;
+      $users = []; foreach ((array)($r['json']['included'] ?? []) as $x) if (($x['type'] ?? '') === 'users') $users[(string)$x['id']] = (string)($x['attributes']['name'] ?? '');
+      foreach ((array)($r['json']['data'] ?? []) as $n) {
+        $txt = trim(html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '</p>'], "\n", (string)($n['attributes']['note'] ?? ''))), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($txt === '') continue;
+        $uidN = (string)($n['relationships']['user']['data']['id'] ?? $n['attributes']['user-id'] ?? '');
+        $ns[] = ['id' => (string)$n['id'], 'date' => substr((string)($n['attributes']['created-at'] ?? ''), 0, 10), 'texte' => mb_substr($txt, 0, 4000), 'par' => $users[$uidN] ?? ''];
+      }
+      $nurl = $r['json']['links']['next'] ?? null; $q++; usleep(220000);
+    }
+    $notesFound[$cid] = $ns;
   }
   if ($found) {
     $pdo = db(); $D = t('docs'); $byTt = [];
@@ -288,8 +302,14 @@ function tt_msgs_batch(array $run, string $key, string $base): array {
       if (!isset($byTt[$cid])) continue; [$path, $d] = $byTt[$cid];
       $att = $last !== null && !$last['team'];
       $new = $last ? ['dernierMessage' => substr($last['at'], 0, 16), 'attente' => $att] : null;
-      if (($d['ttMsg'] ?? null) == $new) continue;
-      $d['ttMsg'] = $new; if ($att) $run['attente'] = ($run['attente'] ?? 0) + 1;
+      $ch = false;
+      if (($d['ttMsg'] ?? null) != $new) { $d['ttMsg'] = $new; $ch = true; }
+      $ns = $notesFound[$cid] ?? [];
+      usort($ns, fn($a, $b) => strcmp($b['date'], $a['date']));
+      $oldIds = array_map(fn($x) => (string)$x['id'], (array)($d['ttNotes'] ?? []));
+      $newIds = array_map(fn($x) => $x['id'], $ns);
+      if ($oldIds != $newIds || ($d['ttNotes'] ?? []) != $ns) { $run['commentaires'] = ($run['commentaires'] ?? 0) + count(array_diff($newIds, $oldIds)); $d['ttNotes'] = array_slice($ns, 0, 60); $ch = true; }
+      if (!$ch) continue;
       $up->execute([json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $path]);
     }
     $pdo->exec("UPDATE " . t('meta') . " SET v = v + 1 WHERE k = 'rev'");
