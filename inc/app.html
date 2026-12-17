@@ -159,7 +159,8 @@ table.grid th.corner{position:sticky;left:0;z-index:3;background:var(--surface);
 table.grid.big{min-width:720px}
 table.grid.big td.cell{height:96px;min-width:110px;padding:8px}
 table.grid.big th.day{padding:14px 6px 12px;border-bottom:1px solid var(--line)}
-table.grid td.cell{padding:5px;vertical-align:top;height:60px;min-width:76px;cursor:default;transition:background-color .12s ease}
+table.grid td.cell{padding:5px;vertical-align:middle;text-align:center;height:60px;min-width:76px;cursor:default;transition:background-color .12s ease}
+table.grid td.cell .chip{width:fit-content;margin-left:auto;margin-right:auto}
 table.grid tr.t-accueil td.cell,table.grid tr.t-studio td.cell,table.grid td.cell.tint{background:#fffcf8}
 table.grid.tr th.rm{font-size:11.5px;font-weight:600;padding:4px 6px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--ink2);background:var(--surface);position:static}
 table.grid.tr th.rm small{display:block;font-weight:500;color:var(--muted);font-size:10.5px;margin-top:2px}
@@ -773,7 +774,7 @@ function isActif(p){return p.actif!==false&&!(p.dateSortie&&p.dateSortie<=today(
 function eqStatut(p){if(p.actif===false)return{k:'inactif',l:'Inactif'};if(p.dateSortie&&p.dateSortie<=today())return{k:'parti',l:'Parti·e le '+frD(p.dateSortie)};if(p.dateSortie)return{k:'sortie',l:'Départ le '+frD(p.dateSortie)};if(p.dateEntree&&p.dateEntree>today())return{k:'arrivee',l:'Arrivée le '+frD(p.dateEntree)};return{k:'actif',l:'Actif'}}
 const key=(d,s,r)=>`${d}_${s}_${r}`;
 function stats(cells){
-  const C=cfg();const rooms=C.salles.filter(r=>r.taux);const per={};let occ=0,tot=0;const byType={medical:[0,0],paramedical:[0,0]};const byDS={};
+  const C=cfg();const rooms=C.salles.filter(r=>r.taux&&!['studio','accueil'].includes(r.type));const per={};let occ=0,tot=0;const byType={medical:[0,0],paramedical:[0,0]};const byDS={};
   rooms.forEach(r=>{let o=0;C.jours.forEach(d=>C.creneaux.forEach(s=>{const f=(cells[key(d.id,s.id,r.id)]||[]).length>0;o+=f;const k=d.id+'_'+s.id;byDS[k]=byDS[k]||[0,0];byDS[k][0]+=f;byDS[k][1]++}));const t=C.jours.length*C.creneaux.length;per[r.id]=o/t;occ+=o;tot+=t;if(byType[r.type]){byType[r.type][0]+=o;byType[r.type][1]+=t}});
   return{per,occ,tot,rate:tot?occ/tot:0,byType,byDS};
 }
@@ -849,7 +850,7 @@ function vPlanning(){
   if(!pv.membre)pv.membre=(team&&(S.roles[S.uid]?.equipeId||S.moi))||'';
   const dayHead=()=>`<thead><tr><th class="corner"></th>${C.jours.map((d,i)=>`<th class="day">${d.label}${w!=='type'?`<span>${frD(addDays(w,i),{day:'numeric',month:'short'})}</span>`:''}</th>`).join('')}</tr></thead>`;
   if(pv.mode==='salle'){
-    g=`<div class="rooms">${C.salles.filter(r=>r.type!=='accueil').map(r=>`<div><div class="rh"><h3>${esc(r.nom)}</h3><span class="muted">${esc(r.sous||'')}</span>${r.taux&&!team?`<span class="badge acc" style="margin-left:auto">${pct(st.per[r.id]||0)} occupée</span>`:''}</div><div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${C.creneaux.map(s=>`<tr class="t-${r.type}"><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellTd(d,s,r,'pm')).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
+    g=`<div class="rooms">${C.salles.filter(r=>r.type!=='accueil').map(r=>`<div><div class="rh"><h3>${esc(r.nom)}</h3><span class="muted">${esc(r.sous||'')}</span>${r.taux&&!team&&st.per[r.id]!==undefined?`<span class="badge acc" style="margin-left:auto">${pct(st.per[r.id]||0)} occupée</span>`:''}</div><div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${C.creneaux.map(s=>`<tr class="t-${r.type}"><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellTd(d,s,r,'pm')).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
   }else if(pv.mode==='libres'){
     g=libresRecap();
   }else if(pv.mode==='membre'){
@@ -1824,7 +1825,7 @@ function openDep(id){
 }
 
 /* ========================= BILAN MENSUEL / ANNUEL ========================= */
-function occMonth(m){const C=cfg(),T=TF();const fer=T.feries!==false?feries(+m.slice(0,4)):new Set();const rooms=C.salles.filter(r=>r.taux);const per={};let o=0,t=0;
+function occMonth(m){const C=cfg(),T=TF();const fer=T.feries!==false?feries(+m.slice(0,4)):new Set();const rooms=C.salles.filter(r=>r.taux&&!['studio','accueil'].includes(r.type));const per={};let o=0,t=0;
   monthDates(m).forEach(({date,j,w})=>{if(fer.has(date))return;const cells=cellsFor(w);rooms.forEach(r=>{C.creneaux.forEach(s=>{const f=(cells[key(j,s.id,r.id)]||[]).some(x=>!x.endsWith('?'));per[r.id]=per[r.id]||[0,0];per[r.id][1]++;t++;if(f){per[r.id][0]++;o++}})})});
   return{o,t,rate:t?o/t:NaN,per}}
 function finFlow(m){const L=Object.values(S.finance||{}).sort((a,b)=>String(b.importeLe).localeCompare(String(a.importeLe)));const D=L.find(x=>x.debut<=m&&x.fin>=m);if(!D)return null;
@@ -1849,7 +1850,7 @@ function vBilan(emb){
       <div class="kpi"><div class="l">Dépenses</div><div class="v">${eur(x.dp.total)}</div><div class="s"><a href="#" data-bimode="dep">Gérer les dépenses</a></div></div>
       <div class="kpi"><div class="l">Résultat de gestion</div><div class="v ${x.net<0?'neg':''}">${eur(x.net)}</div><div class="s">recettes − dépenses</div></div>
       <div class="kpi"><div class="l">Résultat comptable</div><div class="v ${x.f&&x.f.res<0?'neg':''}">${x.f?eur(x.f.res):'—'}</div><div class="s">${x.f?'CA '+eur(x.f.ca):'aucun import Pennylane pour ce mois'}</div></div></div>`;
-    const occT=`<div><h2 class="h2s">Occupation par salle</h2><div class="bars">${C.salles.filter(r=>r.taux).map(r=>{const v=x.oc.per[r.id]||[0,0];const rt=v[1]?v[0]/v[1]:0;return`<div class="row"><span>${esc(r.nom)} <span class="muted">${esc(r.sous||'')}</span></span><div class="track"><i style="width:${Math.round(rt*100)}%"></i></div><span class="num">${pct(rt)} <span class="muted">(${v[0]}/${v[1]})</span></span></div>`}).join('')}</div></div>`;
+    const occT=`<div><h2 class="h2s">Occupation par salle</h2><div class="bars">${C.salles.filter(r=>r.taux&&!['studio','accueil'].includes(r.type)).map(r=>{const v=x.oc.per[r.id]||[0,0];const rt=v[1]?v[0]/v[1]:0;return`<div class="row"><span>${esc(r.nom)} <span class="muted">${esc(r.sous||'')}</span></span><div class="track"><i style="width:${Math.round(rt*100)}%"></i></div><span class="num">${pct(rt)} <span class="muted">(${v[0]}/${v[1]})</span></span></div>`}).join('')}</div></div>`;
     const rec=`<div><h2 class="h2s">Recettes du mois</h2><div class="tablewrap" style="max-height:none"><table class="data"><tbody>
       <tr><td>Locations de salles</td><td class="num">${eur(x.t.location,1)}</td></tr><tr><td>Rétrocessions d'honoraires</td><td class="num">${eur(x.t.retro,1)}</td></tr><tr><td>Studio & cours</td><td class="num">${eur(x.t.studio,1)}</td></tr>${x.t.ajust?`<tr><td>Ajustements</td><td class="num">${eur(x.t.ajust,1)}</td></tr>`:''}
       <tr class="tot"><td>Total dû à Celene</td><td class="num">${eur(x.t.total,1)}</td></tr><tr><td>Encaissé</td><td class="num">${eur(x.t.encaisse,1)}</td></tr></tbody></table></div><p style="margin-top:8px"><a href="#redevances" style="font-size:12.5px">Détail par praticien·ne</a></p></div>`;
