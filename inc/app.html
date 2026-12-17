@@ -707,7 +707,10 @@ function render(){
   // conserver le focus des champs de recherche
   const ae=document.activeElement;const keep=ae&&ae.dataset&&ae.dataset.keep?{k:ae.dataset.keep,s:ae.selectionStart}:null;
   if(S.preview&&S.preview!==realRole())html=`<div class="selbar" style="background:var(--accent)"><span>Aperçu de la plateforme telle que la voit le profil <b>${ROLES[role()].label}</b>. Les modifications restent désactivées.</span><button class="btn" data-act="preview-off" style="margin-left:auto">Quitter l'aperçu</button></div>`+html;
+  /* garder la position de défilement horizontal des tableaux larges (ex. Synthèse du recrutement) */
+  const SCR='.tablewrap,.gridwrap,.kanban,.rooms';const vNow=curView();const scr=S._scrView===vNow?[...m.querySelectorAll(SCR)].map(el=>[el.scrollLeft,el.scrollTop]):[];S._scrView=vNow;
   m.innerHTML=html;
+  if(scr.length){const els=m.querySelectorAll(SCR);scr.forEach(([l,tp],i)=>{const el=els[i];if(el){el.scrollLeft=l;el.scrollTop=tp}})}
   m.className=(canEditUI()?'can-edit ':'')+((S.sel&&curView()==='planning')?'placing':'');
   if(keep){const el=m.querySelector(`[data-keep="${keep.k}"]`);if(el){el.focus();try{el.setSelectionRange(keep.s,keep.s)}catch(e){}}}
   window.scrollTo(0,scroll);
