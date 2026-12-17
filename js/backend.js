@@ -203,7 +203,8 @@
       if (location.hash === '#reseau') location.hash = '';
       location.reload();
     },
-    network: function (mois) { return call('network', { mois: mois || '' }); }
+    network: function (mois) { return call('network', { mois: mois || '' }); },
+    api: function (a, body) { return call(a, body || {}); }
   };
 
   window.claude = Object.freeze({

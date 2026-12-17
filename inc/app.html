@@ -3317,7 +3317,7 @@ function rxCandidats(){
   const inSpe=c=>!R.spe||rxSpeOf(c)===R.spe;
   const nH=k=>base.filter(c=>inSpe(c)&&(rxEtape(c)===k||(k==='archive'&&rxEtape(c)==='ancien'))).length;
   const nDue=base.filter(c=>inSpe(c)&&rxEtape(c)==='recontacter'&&c.dateRecontact&&c.dateRecontact<=t).length;
-  const pills=`<div class="rx-top"><button type="button" class="rx-tab ${vue==='board'&&!R.spe?'on':''}" data-rxvue="board" data-rxall="1">Toutes spécialités <span>${actif(base)}</span></button>
+  const pills=ttBar()+`<div class="rx-top"><button type="button" class="rx-tab ${vue==='board'&&!R.spe?'on':''}" data-rxvue="board" data-rxall="1">Toutes spécialités <span>${actif(base)}</span></button>
     <select class="in rx-sel ${R.spe?'on':''}" data-rxspesel="1" aria-label="Spécialité"><option value="">Par spécialité…</option>${specs.map(s=>`<option value="${s.k}" ${R.spe===s.k?'selected':''}>${esc(s.l)} (${actif(by[s.k]||[])})</option>`).join('')}</select>
     <span class="rx-sep"></span>
     ${[['archive','Archivés'],['recontacter','À recontacter']].map(([k,l])=>`<button type="button" class="rx-tab ${vue===k?'on':''}" data-rxvue="${k}" data-rxcol="${k}">${l} <span>${nH(k)}</span>${k==='recontacter'&&nDue?`<em>${nDue} à rappeler</em>`:''}</button>`).join('')}</div>`;
@@ -3468,6 +3468,46 @@ async function cabLayer(e){const t=e.target;if(t.closest('[data-x]')){closeLayer
   S.cabinets[id]=Object.assign({id},doc);closeLayer();render();write('cabinets/'+id,()=>S.db.doc('cabinets/'+id).set(doc),'cabinet');toast('Cabinet enregistré.')}
 document.getElementById('main').addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-cab]');if(!c||!canEditUI())return;if(e.target.closest('a'))return;cabOpen(c.dataset.cab==='new'?null:c.dataset.cab)});
 document.head.insertAdjacentHTML('beforeend',`<style>.cab-t{display:flex;flex-wrap:wrap;gap:6px}.cab-t span{background:var(--stone-soft);border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:600;white-space:nowrap}.cab-t small{display:block;font-weight:500;color:var(--muted);font-size:10.5px}</style>`);
+
+/* ---------- Teamtailor : connexion (clé rangée sur le serveur) et synchronisation des candidats ---------- */
+S.tt={st:null,busy:false,loading:false,auto:false};
+function ttApi(a,b){return window.celeneCentres&&window.celeneCentres.api?window.celeneCentres.api(a,b):Promise.reject({message:'Serveur indisponible'})}
+function ttLoad(force){if(S.tt.loading||(S.tt.st&&!force)||!S.canWrite)return;S.tt.loading=true;ttApi('tt_status').then(st=>{S.tt.st=st;S.tt.loading=false;
+  /* synchronisation automatique toutes les 2 heures quand quelqu'un ouvre les candidats */
+  if(st.configured&&!S.tt.auto&&(!st.lastSync||Date.now()-new Date(st.lastSync).getTime()>2*3600e3)){S.tt.auto=true;ttSync(true)}
+  scheduleRender()}).catch(()=>{S.tt.loading=false})}
+function ttAgo(iso){if(!iso)return'';const m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(m<1)return'à l\'instant';if(m<60)return'il y a '+m+' min';const h=Math.round(m/60);if(h<24)return'il y a '+h+' h';return'le '+frD(iso.slice(0,10),{day:'numeric',month:'short'})}
+function ttBar(){if(!S.canWrite)return'';ttLoad();const st=S.tt.st;if(!st)return'';
+  const txt=S.tt.busy?'Synchronisation Teamtailor en cours…':st.configured?`Teamtailor connecté · synchronisé ${ttAgo(st.lastSync)||'jamais'}`:'Teamtailor n\'est pas encore connecté';
+  return`<div class="tt-bar"><span class="tt-dot ${st.configured?'on':''}"></span><span>${esc(txt)}</span>${st.configured?`<button class="btn sm" data-tt="sync" ${S.tt.busy?'disabled':''}>Synchroniser maintenant</button>`:''}<button class="btn sm ghost" data-tt="open">${st.configured?'Réglages Teamtailor':'Connecter Teamtailor'}</button></div>`}
+function ttSync(silent){if(S.tt.busy)return;S.tt.busy=true;scheduleRender();
+  ttApi('tt_sync').then(r=>{S.tt.busy=false;if(!r.ok){if(!silent)toast(r.msg||'Synchronisation impossible.',1);return}
+    if(S.tt.st)S.tt.st.lastSync=new Date().toISOString();
+    if(!silent||r.nouveaux||r.etapesChangees)toast(`Teamtailor : ${r.nouveaux} nouveau${r.nouveaux>1?'x':''} candidat${r.nouveaux>1?'s':''}, ${r.misAJour} mis à jour${r.etapesChangees?', '+r.etapesChangees+' changement'+(r.etapesChangees>1?'s':'')+' d\'étape':''}.`);
+    ttLoad(true);scheduleRender()}).catch(e=>{S.tt.busy=false;scheduleRender();if(!silent)toast((e&&e.message)||'Synchronisation impossible.',1)})}
+function ttOpen(){const st=S.tt.st||{};const adm=!!st.canEdit;
+  drawer('Teamtailor',`<div class="form" id="tt-form">
+    <div class="full note">${st.configured?`<b>Connecté.</b> Clé enregistrée sur le serveur (se termine par « ${esc(st.keyEnd)} »). Dernière synchronisation : ${esc(ttAgo(st.lastSync)||'jamais')}.${st.lastResult?` ${st.lastResult.personnes} personnes lues, ${st.lastResult.nouveaux} ajoutées.`:''}`:'<b>Pas encore connecté.</b> Collez ci-dessous la clé API créée dans Teamtailor (Paramètres › Intégrations › Clés API, portée « Admin », permission « Lire »).'}</div>
+    ${adm?`<label class="full">${st.configured?'Remplacer la clé API':'Clé API Teamtailor'}<input class="in" type="password" id="tt-key" autocomplete="off" spellcheck="false" placeholder="Collez la clé ici"></label>
+    <label class="full">Où sont vos données Teamtailor ?<select class="in" id="tt-region"><option value="eu" ${st.region!=='na'?'selected':''}>Europe (api.teamtailor.com) — cas habituel</option><option value="na" ${st.region==='na'?'selected':''}>Amérique du Nord (api.na.teamtailor.com)</option></select></label>
+    <p class="full muted" style="font-size:12.5px;margin:0">La clé est vérifiée auprès de Teamtailor puis rangée sur votre serveur OVH. Elle ne s'affiche plus jamais à l'écran et n'apparaît pas dans GitHub. La plateforme lit seulement : elle ne modifie rien dans Teamtailor.</p>`:'<p class="full muted">Seule une co-fondatrice peut enregistrer la clé.</p>'}
+    <div class="full"><div class="flbl">Ce que fait la synchronisation</div><ul class="muted" style="font-size:12.5px;line-height:1.7;margin:6px 0 0;padding-left:18px">
+      <li>chaque personne qui a postulé devient une fiche Candidat (nom, e-mail, téléphone, poste, spécialité devinée d'après l'intitulé du poste) ;</li>
+      <li>une personne déjà présente avec le même e-mail n'est pas dupliquée : sa fiche est complétée ;</li>
+      <li>l'étape suit celle de Teamtailor (refusé → Archivés) ; si vous déplacez une carte dans Celene, elle reste où vous l'avez mise jusqu'au prochain changement d'étape dans Teamtailor ;</li>
+      <li>elle se fait toute seule toutes les 2 heures quand vous ouvrez les candidats, ou avec « Synchroniser maintenant ».</li></ul></div>
+  </div>`,`${adm&&st.configured?'<button class="btn danger" data-ttact="remove" style="margin-right:auto">Déconnecter</button>':''}<button class="btn" data-x>Fermer</button>${adm?'<button class="btn primary" data-ttact="save">Enregistrer la clé</button>':''}`);
+  $('#layer').onclick=ttLayer}
+async function ttLayer(e){const t=e.target;if(t.closest('[data-x]')){closeLayer();return}const b=t.closest('[data-ttact]');if(!b)return;
+  if(b.dataset.ttact==='remove'){if(!await confirmBox('Déconnecter Teamtailor ?','La clé sera effacée du serveur. Les fiches candidats déjà importées restent.','Déconnecter',true))return;
+    ttApi('tt_key',{remove:true}).then(st=>{S.tt.st=Object.assign({},S.tt.st,st);closeLayer();render();toast('Teamtailor déconnecté.')}).catch(()=>toast('Opération impossible.',1));return}
+  const k=($('#tt-key')||{}).value||'';if(!k.trim()){toast('Collez d\'abord la clé API.',1);return}
+  b.disabled=true;b.textContent='Vérification…';
+  ttApi('tt_key',{key:k.trim(),region:($('#tt-region')||{}).value||'eu'}).then(r=>{if(!r.ok){b.disabled=false;b.textContent='Enregistrer la clé';toast(r.message||'Clé refusée.',1);return}
+    S.tt.st=Object.assign({},S.tt.st,r);closeLayer();render();toast('Teamtailor connecté. Première synchronisation…');ttSync(false)})
+  .catch(err=>{b.disabled=false;b.textContent='Enregistrer la clé';toast((err&&err.message)||'Enregistrement impossible.',1)})}
+document.getElementById('main').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tt]');if(!b)return;if(b.dataset.tt==='sync')ttSync(false);else ttOpen()});
+document.head.insertAdjacentHTML('beforeend',`<style>.tt-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:0 0 12px}.tt-dot{width:8px;height:8px;border-radius:50%;background:var(--stone)}.tt-dot.on{background:#4f8a63}</style>`);
 function rxHist(u){return[...new Set((u&&u.hist||[]).concat(u&&u.derniere?[u.derniere]:[]).filter(Boolean))].sort().reverse()}
 const RX_FREQ=[[7,'Toutes les semaines'],[14,'Toutes les 2 semaines'],[21,'Toutes les 3 semaines'],[30,'Tous les mois'],[45,'Toutes les 6 semaines'],[60,'Tous les 2 mois']];
 function rxFreqOf(u){u=u||{};if(+u.freq)return +u.freq;if(u.prochaine&&u.derniere&&u.prochaine>u.derniere)return rxGap(u.derniere,u.prochaine);return 30}

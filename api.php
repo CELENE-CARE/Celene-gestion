@@ -124,6 +124,27 @@ try {
       }
       out(['ok' => true]);
 
+    case 'tt_status':
+      if ($LVL < LEVELS['interact']) fail('permission_denied', 403);
+      require_once __DIR__ . '/inc/teamtailor.php';
+      out(tt_status() + ['canEdit' => $WLVL >= LEVELS['admin']]);
+
+    case 'tt_key':
+      if ($WLVL < LEVELS['admin']) fail('not_granted', 403);
+      require_once __DIR__ . '/inc/teamtailor.php';
+      if (!empty($in->remove)) { secret_set('tt_key', null); out(['ok' => true] + tt_status()); }
+      $key = trim((string)($in->key ?? '')); $region = ($in->region ?? 'eu') === 'na' ? 'na' : 'eu';
+      if ($key === '' || strlen($key) > 300 || preg_match('/\s/', $key)) fail('bad_request', 400, 'Clé invalide.');
+      $t = tt_test($key, $region);
+      if (!$t['ok']) out(['ok' => false, 'message' => $t['msg']]);
+      secret_set('tt_key', $key); secret_set('tt_region', $region);
+      out(['ok' => true] + tt_status());
+
+    case 'tt_sync':
+      if ($WLVL < LEVELS['interact']) fail('not_granted', 403);
+      require_once __DIR__ . '/inc/teamtailor.php';
+      out(tt_sync($UID));
+
     case 'network':
       if ($LVL < LEVELS['admin']) fail('permission_denied', 403);
       $m = preg_match('/^\d{4}-\d{2}$/', (string)($in->mois ?? '')) ? (string)$in->mois : date('Y-m', strtotime('first day of last month'));
