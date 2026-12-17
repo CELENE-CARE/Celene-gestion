@@ -91,6 +91,7 @@ function tt_sync_batch(string $uid, bool $restart): array {
   $run = json_decode((string)secret_get('tt_run'), true) ?: [];
   if ($restart || empty($run['next'])) $run = ['phase' => 'apps', 'next' => $first, 'candidatures' => 0, 'nouveaux' => 0, 'misAJour' => 0, 'etapesChangees' => 0, 'commentaires' => 0, 'lots' => 0];
   if (($run['phase'] ?? 'apps') === 'notes') return tt_notes_batch($run, $key, $uid);
+  if (($run['phase'] ?? 'apps') === 'msgs') return tt_msgs_batch($run, $key, $base);
   $url = $run['next']; $since = tt_since();
   $apps = []; $inc = []; $pages = 0;
   while ($url && $pages < TT_PAGES_PER_CALL) {
@@ -214,7 +215,9 @@ function tt_notes_batch(array $run, string $key, string $uid): array {
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
   }
   $run['commentaires'] = ($run['commentaires'] ?? 0) + $added; $run['next'] = $url ?: ''; $run['lots']++;
-  $done = !$url; $now = gmdate('Y-m-d\TH:i:s\Z');
+  if (!$url) { $run['phase'] = 'msgs'; $run['next'] = 'go'; $run['off'] = 0; $run['ids'] = tt_active_ids(); secret_set('tt_run', json_encode($run));
+    return ['ok' => true, 'candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'commentaires' => $run['commentaires'], 'done' => false, 'etape' => 'messages']; }
+  $done = false; $now = gmdate('Y-m-d\TH:i:s\Z');
   secret_set('tt_run', json_encode($run));
   $res = ['candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'commentaires' => $run['commentaires'], 'done' => $done, 'etape' => 'commentaires'];
   if ($done) secret_set('tt_info', json_encode(['at' => $now, 'res' => $res + ['personnes' => $run['nouveaux'] + $run['misAJour']]]));
@@ -244,11 +247,58 @@ function tt_diag(string $q): array {
     $types = []; foreach ($data as $x) { $c = (string)($x['attributes']['code'] ?? $x['attributes']['type'] ?? ''); if ($c !== '') $types[$c] = ($types[$c] ?? 0) + 1; }
     $txt = ''; foreach ($data as $x) { foreach (['note', 'body', 'text', 'comment', 'data'] as $f) { $v = $x['attributes'][$f] ?? null; if (is_string($v) && trim(strip_tags($v)) !== '') { $txt = "champ « $f » : " . mb_substr(trim(strip_tags($v)), 0, 60) . '…'; break 2; } } }
     $msgInfo = '';
-    foreach ($data as $x) { $code = (string)($x['attributes']['code'] ?? ''); if ($code !== '' && preg_match('/mess|mail|sms|repl|inbox|chat/i', $code)) { $msgInfo .= ' | ' . $code . ' le ' . substr((string)($x['attributes']['created-at'] ?? ''), 0, 16) . ' données : ' . implode(',', array_keys((array)($x['attributes']['data'] ?? []))) . ' user : ' . json_encode($x['relationships']['user']['data'] ?? null) . ' attrs : ' . implode(',', array_keys((array)($x['attributes'] ?? []))) . ' data : ' . (is_string($x['attributes']['data'] ?? null) ? $x['attributes']['data'] : json_encode($x['attributes']['data'] ?? null, JSON_UNESCAPED_UNICODE)); } }
-    if ($data && preg_match('/messages/', $lab)) { $a0 = (array)($data[0]['attributes'] ?? []); $msgInfo .= ' | 1er message : ' . json_encode(array_map(fn($v) => is_string($v) ? mb_substr(strip_tags($v), 0, 40) : $v, $a0), JSON_UNESCAPED_UNICODE); }
+    foreach ($data as $x) { $code = (string)($x['attributes']['code'] ?? ''); if ($code !== '' && preg_match('/mess|mail|sms|repl|inbox|chat/i', $code)) { $msgInfo .= ' | ' . $code . ' le ' . substr((string)($x['attributes']['created-at'] ?? ''), 0, 16) . ' données : ' . implode(',', array_keys((array)($x['attributes']['data'] ?? []))) . '' . ' · ' . (tt_msg_from_team($x) ? 'envoyé par l\'équipe' : 'écrit par le candidat'); } }
     $out[] = "$lab : " . count($data) . ' élément(s)' . ($keys ? " · champs : $keys" : '') . ($types ? ' · types : ' . json_encode($types, JSON_UNESCAPED_UNICODE) : '') . ($txt ? " · $txt" : '');
     if ($msgInfo) $out[] = '   ↳' . $msgInfo;
     usleep(250000);
   }
   return ['ok' => true, 'lignes' => $out];
+}
+
+/* Troisième temps : messages. Un message envoyé par l'équipe porte « last_message_sender_id » ; un message du candidat n'en a pas.
+   Si le dernier message vient du candidat, la fiche est marquée « message sans réponse » (ttAttente). */
+function tt_msg_from_team(array $act): bool {
+  $d = $act['attributes']['data'] ?? null; if (is_string($d)) $d = json_decode($d, true);
+  return is_array($d) && !empty($d['last_message_sender_id']);
+}
+function tt_active_ids(): array {
+  $ids = []; $st = db()->prepare("SELECT data FROM " . t('docs') . " WHERE parent = 'recrutement'"); $st->execute();
+  foreach ($st as $row) { $d = json_decode($row['data'], true) ?: [];
+    if (!empty($d['ttId']) && !in_array($d['etape'] ?? '', ['archive', 'ancien'], true)) $ids[] = (string)$d['ttId']; }
+  return $ids;
+}
+function tt_msgs_batch(array $run, string $key, string $base): array {
+  $ids = (array)($run['ids'] ?? []); $off = (int)($run['off'] ?? 0); $chunk = array_slice($ids, $off, 20); $found = [];
+  foreach ($chunk as $cid) {
+    $url = $base . '/v1/candidates/' . rawurlencode($cid) . '/activities?page%5Bsize%5D=30'; $last = null; $p = 0;
+    while ($url && $p < 4) {
+      $r = tt_get($url, $key); if (!$r['ok']) break;
+      foreach ((array)($r['json']['data'] ?? []) as $a) if (($a['attributes']['code'] ?? '') === 'message') {
+        $at = (string)($a['attributes']['created-at'] ?? ''); if ($last === null || strcmp($at, $last['at']) > 0) $last = ['at' => $at, 'team' => tt_msg_from_team($a)]; }
+      $url = $r['json']['links']['next'] ?? null; $p++; usleep(220000);
+    }
+    $found[$cid] = $last;
+  }
+  if ($found) {
+    $pdo = db(); $D = t('docs'); $byTt = [];
+    $st = $pdo->prepare("SELECT path, data FROM $D WHERE parent = 'recrutement'"); $st->execute();
+    foreach ($st as $row) { $d = json_decode($row['data'], true) ?: []; if (!empty($d['ttId'])) $byTt[(string)$d['ttId']] = [$row['path'], $d]; }
+    $up = $pdo->prepare("UPDATE $D SET data = ?, maj = NOW() WHERE path = ?");
+    foreach ($found as $cid => $last) {
+      if (!isset($byTt[$cid])) continue; [$path, $d] = $byTt[$cid];
+      $att = $last !== null && !$last['team'];
+      $new = $last ? ['dernierMessage' => substr($last['at'], 0, 16), 'attente' => $att] : null;
+      if (($d['ttMsg'] ?? null) == $new) continue;
+      $d['ttMsg'] = $new; if ($att) $run['attente'] = ($run['attente'] ?? 0) + 1;
+      $up->execute([json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $path]);
+    }
+    $pdo->exec("UPDATE " . t('meta') . " SET v = v + 1 WHERE k = 'rev'");
+  }
+  $off += count($chunk); $run['off'] = $off; $run['lots']++;
+  $done = $off >= count($ids); $now = gmdate('Y-m-d\TH:i:s\Z');
+  if ($done) $run['next'] = '';
+  secret_set('tt_run', json_encode($run));
+  $res = ['candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'commentaires' => $run['commentaires'] ?? 0, 'done' => $done, 'etape' => 'messages', 'verifies' => $off, 'aVerifier' => count($ids)];
+  if ($done) secret_set('tt_info', json_encode(['at' => $now, 'res' => $res + ['personnes' => $run['nouveaux'] + $run['misAJour']]]));
+  return ['ok' => true] + $res;
 }
