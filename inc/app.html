@@ -755,7 +755,7 @@ function affOn(id,date,room){const p=S.equipe[id];return!!p&&(p.affect||[]).some
 function datedCells(cells,w){if(!w||w==='type')return cells;const J=cfg().jours;const out={};Object.entries(cells||{}).forEach(([k,arr])=>{const di=J.findIndex(d=>d.id===k.split('_')[0]);const date=di<0?'':addDays(w,di);out[k]=date?(arr||[]).filter(e=>{const id=e.replace(/\?$/,'');return id.startsWith('txt:')||presentOn(id,date)||affOn(id,date,k.split('_').slice(2).join('_'))}):arr});return out}
 /* Semaines types successives : la base (« depuis le début ») puis des versions « à partir du … » rangées dans planning/type.versions */
 function typeVers(){return Object.keys((S.planning.type&&S.planning.type.versions)||{}).sort()}
-function curTV(){return typeVers().includes(S.typeVer)?S.typeVer:''}
+function curTV(){if(S.typeVer===undefined||S.typeVer===null)return typeVerOn(today());return typeVers().includes(S.typeVer)?S.typeVer:''}
 function typeCells(v){const T=S.planning.type||{};return(v?(((T.versions||{})[v]||{}).cells):T.cells)||{}}
 function typeVerOn(date){let r='';typeVers().forEach(v=>{if(v<=date)r=v});return r}
 function typeForWeek(w){if(!typeVers().length)return typeCells('');const J=cfg().jours;const out={};[...new Set(J.map((d,i)=>typeVerOn(addDays(w,i))))].forEach(v=>Object.entries(typeCells(v)).forEach(([k,arr])=>{const di=J.findIndex(d=>d.id===k.split('_')[0]);if(di>=0&&typeVerOn(addDays(w,di))===v)out[k]=arr}));return out}
@@ -1241,6 +1241,12 @@ function perSection(id){const C=cfg();const p=S.equipe[id]||{};const L=(p.period
     <div style="overflow-x:auto"><table class="data" id="per-grid" style="font-size:12.5px"><thead><tr><th></th>${C.jours.map(d=>`<th style="text-align:center;padding:6px 4px">${esc(d.label.slice(0,3))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(c=>`<tr><td style="padding:6px 8px;white-space:nowrap">${esc(c.label)}</td>${C.jours.map(d=>`<td style="text-align:center;padding:6px 4px"><input type="checkbox" data-slot="${d.id}_${c.id}" ${(pre.slots||[]).includes(d.id+'_'+c.id)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
     <label>À partir de la semaine du <span class="muted" style="font-weight:400">(lundi)</span><input class="in" type="date" id="per-du" value="${esc(sug)}"></label><label>Jusqu'à la semaine du <span class="muted" style="font-weight:400">(vide = sans fin)</span><input class="in" type="date" id="per-au"></label>
   </div><button class="btn sm primary" data-act="per-add" data-id="${id}" style="margin-top:10px">+ Ajouter cette période</button></div>`}
+/* Semaines ajustées à la main (cette semaine et les suivantes) : on y reporte la nouvelle place de la personne */
+async function resyncOwnWeeks(pid){const now=mondayOf(new Date());for(const w of Object.keys(S.planning).filter(w=>w!=='type'&&w>=now&&S.planning[w]&&S.planning[w].cells)){
+  const own=JSON.parse(JSON.stringify(S.planning[w].cells));const tw=typeForWeek(w);let ch=false;const same=e=>e.replace(/\?$/,'')===pid;
+  Object.keys(own).forEach(k=>{if((own[k]||[]).some(same)&&!(tw[k]||[]).some(same)){own[k]=own[k].filter(e=>!same(e));ch=true}});
+  Object.keys(tw).forEach(k=>{if((tw[k]||[]).some(same)&&!(own[k]||[]).some(same)){own[k]=(own[k]||[]).concat([pid]);ch=true}});
+  if(ch){S.planning[w].cells=own;await write('planning/'+w,()=>S.db.doc('planning/'+w).update({cells:own}),'planning')}}}
 /* Relie les noms écrits à la main dans le planning (« Morgane ») à la fiche Équipe du même prénom, si ce prénom est unique */
 async function linkFreeNames(){if(!S.db||!S.planning.type)return 0;const by={};Object.values(S.equipe||{}).forEach(p=>{if(p.actif===false)return;const f=(p.prenom||'').trim().toLowerCase();if(f)by[f]=by[f]?'DUP':p.id});
   let n=0;const fix=c=>{let ch=false;Object.keys(c||{}).forEach(k=>{const out=[];(c[k]||[]).forEach(e=>{let v=e;if(e.startsWith('txt:')){const id=by[e.slice(4).trim().toLowerCase()];if(id&&id!=='DUP'){v=id;n++;ch=true}}if(!out.some(x=>x.replace(/\?$/,'')===v.replace(/\?$/,'')))out.push(v);else ch=true});c[k]=out});return ch};
@@ -1260,7 +1266,7 @@ function syncPeriodes(pid){const p=S.equipe[pid];if(!p||!S.db)return;const PS=(p
     const cells=JSON.parse(JSON.stringify(cellsOf(v)));old.forEach(k=>{if(cells[k]){cells[k]=cells[k].filter(e=>e.replace(/\?$/,'')!==pid);if(!cells[k].length)delete cells[k]}});
     const ks=[];if(per&&per.salle)(per.slots||[]).forEach(sl=>{const [d,c]=sl.split('_');const k=key(d,c,per.salle);const arr=cells[k]=cells[k]||[];if(!arr.some(e=>e.replace(/\?$/,'')===pid)){arr.push(pid);ks.push(k)}});
     T.versions[v].cells=cells;if(ks.length)added[v]=ks});
-  p.perAdd=added;delete p.perVers;write('equipe/'+pid,()=>S.db.doc('equipe/'+pid).update({perAdd:added}),'équipe');return saveType(T)}
+  p.perAdd=added;delete p.perVers;write('equipe/'+pid,()=>S.db.doc('equipe/'+pid).update({perAdd:added}),'équipe');return saveType(T).then(()=>resyncOwnWeeks(pid))}
 function affSection(id){const C=cfg();const p=S.equipe[id]||{};const L=p.affect||[];const sl=semType(id);
   return`<div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
   <h3 style="font-family:var(--serif);font-weight:500;text-transform:uppercase;font-size:13px;margin:0 0 6px">Occupations ponctuelles</h3>
@@ -2980,7 +2986,7 @@ function syncTypeFromFiche(pid,doc,prev){const sh=doc.salleHab;if(!sh||!S.db)ret
   const C=cfg();const T=JSON.parse(JSON.stringify(S.planning.type||{}));const cur=typeVerOn(today());let conf=0;
   ['',...typeVers()].filter(v=>v>=cur).forEach(v=>{const cells=JSON.parse(JSON.stringify(typeCells(v)));Object.keys(cells).forEach(k=>{cells[k]=(cells[k]||[]).filter(e=>e.replace(/\?$/,'')!==pid);if(!cells[k].length)delete cells[k]});
     Object.entries(pr).forEach(([d,m])=>C.creneaux.forEach(s=>{if(m!=='j'&&m!==s.id)return;const k=key(d,s.id,sh);const arr=cells[k]=cells[k]||[];if(arr.some(e=>!e.startsWith('txt:')))conf++;arr.push(pid)}));setTypeCells(T,v,cells)});
-  saveType(T);
+  saveType(T).then(()=>resyncOwnWeeks(pid));
   toast(conf?`Semaine type mise à jour. Attention : ${conf} demi-journée${conf>1?'s':''} déjà occupée${conf>1?'s':''} dans cette salle, à vérifier dans le planning.`:'Semaine type mise à jour avec sa salle habituelle.',conf?1:0)}
 function semTypeRooms(id){const C=cfg();const cells=typeCells(typeVerOn(today()));const jours=[],salles=[];C.jours.forEach(d=>{const cs=[];C.creneaux.forEach(s=>{C.salles.forEach(r=>{if((cells[key(d.id,s.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id)){if(!cs.includes(s.id))cs.push(s.id);if(!salles.includes(r.nom))salles.push(r.nom)}})});if(cs.length)jours.push(d.label+(cs.length===C.creneaux.length?'':' '+cs.map(x=>(C.creneaux.find(c=>c.id===x)||{}).label.toLowerCase()).join(', ')))});return{jours,salles}}
 function semType(id){const C=cfg();const cells=typeCells(typeVerOn(today()));const out=[];C.jours.forEach(d=>C.creneaux.forEach(s=>{if(C.salles.some(r=>(cells[key(d.id,s.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id)))out.push(d.label.slice(0,3)+' '+(s.id==='am'?'matin':s.id==='pm'?'ap.-midi':s.label.toLowerCase()))}));return out}
