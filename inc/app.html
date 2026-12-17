@@ -632,6 +632,10 @@ const canEditUI=()=>!isTeamR()&&!(S.preview&&S.preview!==realRole())&&S.canWrite
 const cfg=()=>S.config||DEFAULT_CONFIG;
 
 function toast(msg,err){const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),err?5200:2600)}
+function choiceBox(title,text,opts){return new Promise(res=>{
+  const L=$('#layer');L.innerHTML=`<div class="scrim" data-x></div><div class="modal" role="dialog"><h3>${esc(title)}</h3><p>${esc(text)}</p><div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">${opts.map((o,i)=>`<button class="btn ${i?'danger':'primary'}" data-ch="${i}">${esc(o)}</button>`).join('')}<button class="btn" data-x>Annuler</button></div></div>`;
+  L.onclick=e=>{const b=e.target.closest('[data-ch]');if(b){L.innerHTML='';L.onclick=null;res(+b.dataset.ch)}else if(e.target.closest('[data-x]')){L.innerHTML='';L.onclick=null;res(-1)}};
+})}
 function dateBox(title,text,ok='Valider'){return new Promise(res=>{
   const L=$('#layer');L.innerHTML=`<div class="scrim" data-x></div><div class="modal" role="dialog"><h3>${esc(title)}</h3><p>${esc(text)}</p><input class="in" type="date" id="db-date" style="margin:4px 0 14px"><div class="row"><button class="btn" data-x>Annuler</button><button class="btn primary" data-ok>${esc(ok)}</button></div></div>`;
   L.onclick=e=>{if(e.target.closest('[data-ok]')){const v=$('#db-date').value;if(!v){$('#db-date').focus();return}L.innerHTML='';L.onclick=null;res(v)}else if(e.target.closest('[data-x]')){L.innerHTML='';L.onclick=null;res('')}};
@@ -941,8 +945,21 @@ function mPlace(ds,opt){ // opt: {fromK} déplacer ; {room} affecter une salle
   if(!opt.room||opt.fromK)S.msel=null;
   applyCells(ch);
 }
-function mRemove(k){const id=S.pv.membre;if(!id||!k)return;const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);S.msel=null;applyCells({[k]:arr})}
-function removeSel(){const sel=S.sel;if(!sel||!sel.from)return;const src=(cellsFor(S.week)[sel.from]||[]).slice();src.splice(sel.idx,1);S.sel=null;applyCells({[sel.from]:src})}
+function mRemove(k){const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
+/* Retirer : seulement ici, ou ici et toutes les semaines / périodes qui suivent (comme sur Doctolib) */
+async function removeAsk(k,ent,doThis){const w=S.week;const id=ent.replace(/\?$/,'');const same=e=>e.replace(/\?$/,'')===id;
+  let start,vs;if(w==='type'){start=curTV();vs=['',...typeVers()].filter(v=>v>start).filter(v=>(typeCells(v)[k]||[]).some(same))}else{start=w;vs=['',...typeVers()].filter(v=>v>=typeVerOn(w)).filter(v=>(typeCells(v)[k]||[]).some(same))}
+  if(!vs.length){doThis();return}
+  const who=(person(ent).full||person(ent).label||'cette personne');
+  const c=await choiceBox('Retirer '+who+' ?',w==='type'?'Cette personne est aussi à ce créneau dans les semaines types qui suivent.':'Ce créneau revient chaque semaine dans la semaine type.',[w==='type'?'Seulement cette période':'Seulement cette semaine',w==='type'?'Cette période et toutes les suivantes':'Cette semaine et toutes les suivantes']);
+  if(c===0){doThis();return}if(c!==1)return;
+  const T=JSON.parse(JSON.stringify(S.planning.type||{}));T.versions=T.versions||{};
+  if(w!=='type'&&!T.versions[w]&&typeVerOn(w)!==w)T.versions[w]={cells:JSON.parse(JSON.stringify(typeCells(typeVerOn(w))))};
+  const from=w==='type'?start:w;['',...Object.keys(T.versions).sort()].filter(v=>v>=from).forEach(v=>{const c2=v?T.versions[v].cells:(T.cells||{});if(c2[k]){c2[k]=c2[k].filter(e=>!same(e));if(!c2[k].length)delete c2[k]}});
+  await saveType(T);
+  if(w!=='type'&&S.planning[w]&&S.planning[w].cells&&(S.planning[w].cells[k]||[]).some(same))applyCells({[k]:S.planning[w].cells[k].filter(e=>!same(e))});
+  toast(who+' retiré·e de ce créneau '+(w==='type'?'pour cette période et les suivantes.':'à partir de cette semaine.'))}
+function removeSel(){const sel=S.sel;if(!sel||!sel.from)return;S.sel=null;render();removeAsk(sel.from,sel.entry||'',()=>{const src=(cellsFor(S.week)[sel.from]||[]).slice();src.splice(sel.idx,1);applyCells({[sel.from]:src})})}
 function toggleProv(k,idx){const src=(cellsFor(S.week)[k]||[]).slice();const e=src[idx];if(e==null)return;src[idx]=e.endsWith('?')?e.slice(0,-1):e+'?';if(S.sel&&S.sel.from===k)S.sel.entry=src[idx];applyCells({[k]:src})}
 
 /* ========================= VACATIONS LIBRES ========================= */
