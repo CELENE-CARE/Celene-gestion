@@ -3238,7 +3238,7 @@ body.rx-drag,body.rx-drag *{cursor:grabbing!important}
 .rx-hist{font-size:12px;color:var(--muted);margin-top:3px}
 .rx-txt::after{content:"";position:absolute;left:0;right:0;bottom:0;height:36px;background:linear-gradient(rgba(255,255,255,0),#fff)}
 </style>`);
-function ensureRx(){if(S.rx.sub||!S.db)return;S.rx.sub=true;subCol('plateformes',S.db.collection('plateformes'),s=>{S.plateformes=docsToMap(s)});subCol('annonces',S.db.collection('annonces'),s=>{S.annonces=docsToMap(s)})}
+function ensureRx(){if(S.rx.sub||!S.db)return;S.rx.sub=true;subCol('cabinets',S.db.collection('cabinets'),s=>{S.cabinets=docsToMap(s)});subCol('plateformes',S.db.collection('plateformes'),s=>{S.plateformes=docsToMap(s)});subCol('annonces',S.db.collection('annonces'),s=>{S.annonces=docsToMap(s)})}
 const rxSpeOf=c=>(RX_SPE.find(s=>s.m(c))||{k:'autre'}).k;
 const rxSpeL=k=>RX_PFL[k]||(RX_SPE.find(s=>s.k===k)||{}).l||k||'';
 const rxUrl=u=>/^https?:\/\//.test(u)?u:'https://'+String(u).replace(/^\/+/,'');
@@ -3426,6 +3426,36 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .syn-dot{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid rgba(0,0,0,.15);vertical-align:-1px;margin:0 4px 0 10px}
 .syn-dot:first-child{margin-left:0}
 </style>`);
+
+/* ---------- Cabinets de recrutement : tarifs par profession ---------- */
+S.cabinets={};
+const CAB_PROF=RX_PFG.flatMap(g=>g.spes);
+function rxCabinets(edit){
+  if(notReady(['cabinets']))return'<div class="skel">Chargement…</div>';
+  const L=Object.values(S.cabinets).sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom)));
+  if(!L.length)return`<div class="empty"><b>Aucun cabinet de recrutement</b>Notez ici les cabinets que vous sollicitez : leur tarif par profession de santé, la date de première utilisation, leur site et pourquoi vous les utilisez.</div>`;
+  const tar=c=>{const T=c.tarifs||{};const ks=CAB_PROF.filter(k=>T[k]);return ks.length?`<div class="cab-t">${ks.map(k=>`<span><small>${esc(RX_PFL[k]||rxSpeL(k))}</small>${esc(T[k])}</span>`).join('')}</div>`:'<span class="muted">—</span>'};
+  return`<div class="tablewrap" style="max-height:none"><table class="data"><thead><tr><th>Cabinet</th><th>Tarif par recrutement</th><th>1re utilisation</th><th>Pourquoi je l'utilise</th></tr></thead><tbody>${L.map(c=>`<tr class="${edit?'click':''}" data-cab="${c.id}"><td><b>${esc(c.nom)}</b>${c.url?` <a href="${esc(rxUrl(c.url))}" target="_blank" rel="noopener" style="font-size:12px" onclick="event.stopPropagation()">site</a>`:''}${c.contact?`<div class="muted" style="font-size:12px">${esc(c.contact)}</div>`:''}</td><td>${tar(c)}${c.conditions?`<div class="muted" style="font-size:12px;margin-top:4px">${esc(c.conditions)}</div>`:''}</td><td style="white-space:nowrap">${c.premiere?frD(c.premiere):'<span class="muted">—</span>'}</td><td style="white-space:pre-wrap;font-size:13px">${esc(c.pourquoi||'')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function cabOpen(id){const c=id?S.cabinets[id]:{tarifs:{}};if(!c)return;const T=c.tarifs||{};
+  drawer(id?c.nom:'Nouveau cabinet de recrutement',`<form class="form" id="cab-form" data-id="${id||''}">
+  <label class="full">Nom du cabinet<input class="in" name="nom" value="${esc(c.nom||'')}" required></label>
+  <label>Première utilisation<input class="in" type="date" name="premiere" value="${esc(c.premiere||'')}"></label>
+  <label>Site<input class="in" name="url" value="${esc(c.url||'')}" placeholder="https://…"></label>
+  <label class="full">Contact<input class="in" name="contact" value="${esc(c.contact||'')}" placeholder="Nom, téléphone, e-mail"></label>
+  <label class="full">Pourquoi je l'utilise<textarea class="in" name="pourquoi" rows="3" placeholder="ex. profils rares, urgence, spécialiste du médical">${esc(c.pourquoi||'')}</textarea></label>
+  ${RX_PFG.map(g=>`<div class="sep">Tarif par recrutement · ${esc(g.l)}</div>${g.spes.map(k=>`<label>${esc(RX_PFL[k]||rxSpeL(k))}<input class="in" name="t_${k}" value="${esc(T[k]||'')}" placeholder="ex. 3 000 € HT"></label>`).join('')}`).join('')}
+  <label class="full">Conditions (garantie, mode de paiement…)<textarea class="in" name="conditions" rows="2">${esc(c.conditions||'')}</textarea></label></form>`,
+  `${id?`<button class="btn danger" data-cabdel="${id}" style="margin-right:auto">Supprimer</button>`:''}<button class="btn" data-x>Annuler</button><button class="btn primary" data-cabok="1">Enregistrer</button>`);
+  $('#layer').onclick=cabLayer}
+async function cabLayer(e){const t=e.target;if(t.closest('[data-x]')){closeLayer();return}
+  const del=t.closest('[data-cabdel]');if(del){const id=del.dataset.cabdel;if(!await confirmBox('Supprimer ce cabinet ?',(S.cabinets[id]||{}).nom||'','Supprimer',true))return;delete S.cabinets[id];closeLayer();render();write('cabinets/'+id,()=>S.db.doc('cabinets/'+id).delete(),'cabinet');return}
+  if(!t.closest('[data-cabok]'))return;const f=$('#cab-form');if(!f.reportValidity())return;const o=formData(f);const id=f.dataset.id||uidGen('cab');
+  const doc=Object.assign({},S.cabinets[id]||{},{nom:o.nom,premiere:o.premiere,url:o.url,contact:o.contact,pourquoi:o.pourquoi,conditions:o.conditions,tarifs:{},maj:new Date().toISOString()});delete doc.id;
+  CAB_PROF.forEach(k=>{if(o['t_'+k])doc.tarifs[k]=o['t_'+k]});
+  S.cabinets[id]=Object.assign({id},doc);closeLayer();render();write('cabinets/'+id,()=>S.db.doc('cabinets/'+id).set(doc),'cabinet');toast('Cabinet enregistré.')}
+document.getElementById('main').addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-cab]');if(!c||!canEditUI())return;if(e.target.closest('a'))return;cabOpen(c.dataset.cab==='new'?null:c.dataset.cab)});
+document.head.insertAdjacentHTML('beforeend',`<style>.cab-t{display:flex;flex-wrap:wrap;gap:6px}.cab-t span{background:var(--stone-soft);border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:600;white-space:nowrap}.cab-t small{display:block;font-weight:500;color:var(--muted);font-size:10.5px}</style>`);
 function rxHist(u){return[...new Set((u&&u.hist||[]).concat(u&&u.derniere?[u.derniere]:[]).filter(Boolean))].sort().reverse()}
 const RX_FREQ=[[7,'Toutes les semaines'],[14,'Toutes les 2 semaines'],[21,'Toutes les 3 semaines'],[30,'Tous les mois'],[45,'Toutes les 6 semaines'],[60,'Tous les 2 mois']];
 function rxFreqOf(u){u=u||{};if(+u.freq)return +u.freq;if(u.prochaine&&u.derniere&&u.prochaine>u.derniere)return rxGap(u.derniere,u.prochaine);return 30}
@@ -3459,8 +3489,9 @@ function rxOpenHist(pid,spe){const p=S.plateformes[pid];if(!p)return;const H=rxH
 function rxPlateformes(){
   if(notReady(['plateformes','annonces']))return'<div class="skel">Chargement…</div>';
   const edit=canEditUI(),R=S.rx;const P=Object.values(S.plateformes).sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom)));
-  const views=[['base','Base des plateformes'],['spe','Par spécialité']];
-  const top=`<div class="toolbar"><div class="seg">${views.map(([k,l])=>`<button class="${R.pfv===k?'on':''}" data-rxpfv="${k}">${esc(l)}${k==='base'?' ('+P.length+')':''}</button>`).join('')}</div><span class="grow"></span>${edit?'<button class="btn primary" data-rxa="pf-new">+ Nouvelle plateforme</button>':''}</div>`;
+  const views=[['base','Base des plateformes'],['spe','Par spécialité'],['cab','Cabinets de recrutement']];
+  if(R.pfv==='cab'){const n=Object.keys(S.cabinets||{}).length;return`<div class="toolbar"><div class="seg">${views.map(([k,l])=>`<button class="${R.pfv===k?'on':''}" data-rxpfv="${k}">${esc(l)}${k==='base'?' ('+P.length+')':k==='cab'?' ('+n+')':''}</button>`).join('')}</div><span class="grow"></span>${edit?'<button class="btn primary" data-cab="new">+ Nouveau cabinet</button>':''}</div>`+rxCabinets(edit)}
+  const top=`<div class="toolbar"><div class="seg">${views.map(([k,l])=>`<button class="${R.pfv===k?'on':''}" data-rxpfv="${k}">${esc(l)}${k==='base'?' ('+P.length+')':k==='cab'?' ('+Object.keys(S.cabinets||{}).length+')':''}</button>`).join('')}</div><span class="grow"></span>${edit?'<button class="btn primary" data-rxa="pf-new">+ Nouvelle plateforme</button>':''}</div>`;
   const anN=(pid,spe)=>Object.values(S.annonces).filter(a=>a.plateforme===pid&&(!spe||a.spe===spe)).length;
   if(!P.length)return top+`<div class="empty"><b>Aucune plateforme enregistrée</b>Créez votre base : nom, tarif, date de première utilisation.${edit?`<div style="margin-top:14px"><button class="btn" data-rxa="pf-seed">Créer les plateformes déjà utilisées : Annonces Médicales, Le Quotidien du Médecin, Facebook, Mailing Doctolib, Doctolib, AP-HP</button></div>`:''}</div>`;
   if(R.pfv==='base'){

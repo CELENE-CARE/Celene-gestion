@@ -20,6 +20,7 @@ const RULES = [
   'candidatures' => ['read' => 'interact', 'write' => 'interact'],
   'modeles'      => ['read' => 'interact', 'write' => 'interact'],
   'envois'       => ['read' => 'interact', 'write' => 'interact'],
+  'cabinets'     => ['read' => 'interact', 'write' => 'interact'],
   'finance'      => ['read' => 'admin',    'write' => 'admin'],
   'factu'        => ['read' => 'admin',    'write' => 'admin'],
   'releves'      => ['read' => 'admin',    'write' => 'admin'],
