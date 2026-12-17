@@ -853,7 +853,7 @@ function vPlanning(){
   if(!pv.membre)pv.membre=(team&&(S.roles[S.uid]?.equipeId||S.moi))||'';
   const dayHead=()=>`<thead><tr><th class="corner"></th>${C.jours.map((d,i)=>`<th class="day">${d.label}${w!=='type'?`<span>${frD(addDays(w,i),{day:'numeric',month:'short'})}</span>`:''}</th>`).join('')}</tr></thead>`;
   if(pv.mode==='salle'){
-    g=`<div class="rooms">${C.salles.map(r=>`<div><div class="rh"><h3>${esc(r.nom)}</h3><span class="muted">${esc(r.sous||'')}</span>${r.taux&&!team&&st.per[r.id]!==undefined?`<span class="badge acc" style="margin-left:auto">${pct(st.per[r.id]||0)} occupée</span>`:''}</div><div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${C.creneaux.map(s=>`<tr class="t-${r.type}"><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellTd(d,s,r,'pm')).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
+    g=`<div class="rooms">${C.salles.filter(r=>r.type!=='accueil').concat(C.salles.filter(r=>r.type==='accueil')).map(r=>`<div><div class="rh"><h3>${esc(r.nom)}</h3><span class="muted">${esc(r.sous||'')}</span>${r.taux&&!team&&st.per[r.id]!==undefined?`<span class="badge acc" style="margin-left:auto">${pct(st.per[r.id]||0)} occupée</span>`:''}</div><div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${C.creneaux.map(s=>`<tr class="t-${r.type}"><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellTd(d,s,r,'pm')).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
   }else if(pv.mode==='libres'){
     g=libresRecap();
   }else if(pv.mode==='membre'){
