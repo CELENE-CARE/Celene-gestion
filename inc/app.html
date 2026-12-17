@@ -3358,9 +3358,11 @@ function rxSavePf(id,doc){S.plateformes[id]=Object.assign({id},doc);render();wri
 function rxSetUsage(p,k,u){const doc=rxPfDoc(p);const U=Object.assign({},doc.usages);if(u===null)delete U[k];else U[k]=Object.assign({},U[k],u);doc.usages=U;doc.maj=new Date().toISOString();rxSavePf(p.id,doc)}
 
 /* ---------- Synthèse : quelles plateformes ont été actualisées quand, pour quelle spécialité ---------- */
+/* Ordre des colonnes : Annonces Médicales, Emploi Soignant, AIGF, puis les autres, les DU en dernier */
+function rxSynRank(p){const n=norm(p.nom),raw=String(p.nom||'');if(/\bD\.?U\b/.test(raw)||/^d\.?u\.?\s/i.test(raw))return 9;if(/annonces?\s*medic/.test(n))return 0;if(/emploi\s*-?\s*soignant/.test(n))return 1;if(/aigf/.test(n))return 2;return 5}
 function rxSynthese(){
   if(notReady(['plateformes']))return'<div class="skel">Chargement…</div>';
-  const t=today(),soon=addDays(t,3);const P=Object.values(S.plateformes).filter(p=>Object.keys(p.usages||{}).length).sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom)));
+  const t=today(),soon=addDays(t,3);const P=Object.values(S.plateformes).filter(p=>Object.keys(p.usages||{}).length).sort((a,b)=>rxSynRank(a)-rxSynRank(b)||norm(a.nom).localeCompare(norm(b.nom)));
   const spes=RX_PFG.flatMap(g=>g.spes.map(k=>({k,g}))).filter(x=>P.some(p=>(p.usages||{})[x.k]));
   if(!P.length)return`<div class="empty"><b>Aucune plateforme utilisée pour l'instant</b>Dans « Plateformes & annonces », cochez pour chaque plateforme les spécialités pour lesquelles vous publiez : le tableau de synthèse se remplit tout seul.</div>`;
   let late=0,due3=0,never=0,tot=0,last='';
