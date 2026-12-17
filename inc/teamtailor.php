@@ -152,7 +152,9 @@ function tt_sync_batch(string $uid, bool $restart): array {
         $d += ['source' => 'Teamtailor', 'sourceDetail' => $job ?: 'Teamtailor', 'dateContact' => substr((string)($a['attributes']['created-at'] ?? ''), 0, 10) ?: gmdate('Y-m-d'), 'creeLe' => $now];
       }
       /* l'étape ne suit Teamtailor que quand l'étape Teamtailor change : un déplacement fait dans Celene est respecté */
-      if ($isNew || ($d['ttStage'] ?? null) !== $ttStage) {
+      /* « À recontacter » / « Archivé » posés dans Celene : la personne n'en sort que si Teamtailor la remet en entretien, proposition ou contrat */
+      $sticky = !$isNew && in_array($d['etape'] ?? '', ['recontacter', 'archive', 'ancien'], true) && !in_array($et, ['tel', 'presentiel', 'proposition', 'envoye', 'signe'], true);
+      if (!$sticky && ($isNew || ($d['ttStage'] ?? null) !== $ttStage)) {
         if (!$isNew) $moved++;
         $d['etape'] = $et; $d['statut'] = TT_STATUT[$et];
         if ($et === 'archive' && empty($d['dateArchive'])) $d['dateArchive'] = gmdate('Y-m-d');
