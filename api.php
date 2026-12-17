@@ -141,6 +141,11 @@ try {
       secret_set('tt_key', $key); secret_set('tt_region', $region);
       out(['ok' => true] + tt_status());
 
+    case 'tt_diag':
+      if ($WLVL < LEVELS['admin']) fail('not_granted', 403);
+      require_once __DIR__ . '/inc/teamtailor.php';
+      out(tt_diag((string)($in->q ?? '')));
+
     case 'tt_sync':
       if ($WLVL < LEVELS['interact']) fail('not_granted', 403);
       require_once __DIR__ . '/inc/teamtailor.php';

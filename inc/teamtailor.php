@@ -220,3 +220,31 @@ function tt_notes_batch(array $run, string $key, string $uid): array {
   if ($done) secret_set('tt_info', json_encode(['at' => $now, 'res' => $res + ['personnes' => $run['nouveaux'] + $run['misAJour']]]));
   return ['ok' => true] + $res;
 }
+
+/* Diagnostic : pour une personne déjà importée, montre ce que Teamtailor renvoie comme commentaires (codes, nombre, noms des champs) */
+function tt_diag(string $q): array {
+  $key = secret_get('tt_key'); if (!$key) return ['ok' => false, 'msg' => 'Teamtailor non connecté.'];
+  $base = tt_base(secret_get('tt_region') ?: 'eu');
+  $q = mb_strtolower(trim($q)); $found = null;
+  $st = db()->prepare("SELECT data FROM " . t('docs') . " WHERE parent = 'recrutement'"); $st->execute();
+  foreach ($st as $row) { $d = json_decode($row['data'], true) ?: []; $n = mb_strtolower(trim(($d['prenom'] ?? '') . ' ' . ($d['nom'] ?? '')));
+    if ($q !== '' && strpos($n, $q) !== false) { $found = $d; break; } }
+  if (!$found) return ['ok' => true, 'lignes' => ['Aucune fiche Celene ne correspond à « ' . $q . ' ».']];
+  $out = ['Fiche trouvée : ' . ($found['prenom'] ?? '') . ' ' . ($found['nom'] ?? '') . ' · identifiant Teamtailor : ' . ($found['ttId'] ?? 'aucun (fiche non importée de Teamtailor)')];
+  $out[] = 'Date limite d\'import : ' . tt_since() . ' · commentaires déjà rangés sur la fiche : ' . count((array)($found['ttNotes'] ?? []));
+  $run = json_decode((string)secret_get('tt_run'), true) ?: []; $info = json_decode((string)secret_get('tt_info'), true) ?: [];
+  $out[] = 'Dernière synchronisation terminée : ' . ($info['at'] ?? 'jamais') . ' · commentaires récupérés alors : ' . ($info['res']['commentaires'] ?? 'aucun champ (synchro faite avant l\'ajout des commentaires)');
+  if (empty($found['ttId'])) return ['ok' => true, 'lignes' => $out];
+  $cid = rawurlencode((string)$found['ttId']);
+  foreach (['notes' => "/v1/notes?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'activités' => "/v1/activities?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'notes de la fiche' => "/v1/candidates/$cid/notes", 'activités de la fiche' => "/v1/candidates/$cid/activities"] as $lab => $path) {
+    $r = tt_get($base . $path, $key);
+    if (!$r['ok']) { $out[] = "$lab : erreur " . $r['code']; continue; }
+    $data = (array)($r['json']['data'] ?? []);
+    $keys = $data ? implode(', ', array_keys((array)($data[0]['attributes'] ?? []))) : '';
+    $types = []; foreach ($data as $x) { $c = (string)($x['attributes']['code'] ?? $x['attributes']['type'] ?? ''); if ($c !== '') $types[$c] = ($types[$c] ?? 0) + 1; }
+    $txt = ''; foreach ($data as $x) { foreach (['note', 'body', 'text', 'comment', 'data'] as $f) { $v = $x['attributes'][$f] ?? null; if (is_string($v) && trim(strip_tags($v)) !== '') { $txt = "champ « $f » : " . mb_substr(trim(strip_tags($v)), 0, 60) . '…'; break 2; } } }
+    $out[] = "$lab : " . count($data) . ' élément(s)' . ($keys ? " · champs : $keys" : '') . ($types ? ' · types : ' . json_encode($types, JSON_UNESCAPED_UNICODE) : '') . ($txt ? " · $txt" : '');
+    usleep(250000);
+  }
+  return ['ok' => true, 'lignes' => $out];
+}
