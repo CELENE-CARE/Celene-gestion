@@ -58,11 +58,12 @@ function tt_etape(string $stage, string $type, bool $rejected): string {
   if (preg_match('/hired|embauch|recrut[e]s?\b|signe|contrat signe/', $s)) return 'signe';
   if (preg_match('/contrat/', $s)) return 'envoye';
   if (preg_match('/offre|offer|proposition/', $s)) return 'proposition';
+  if (preg_match('/message|sms|whatsapp|echange|e-?mail|ecrit/', $s)) return 'message';
   if (preg_match('/telephon|appel|call|screen|prequalif|qualif|contact|visio/', $s)) return 'tel';
   if (preg_match('/entretien|interview|rencontre|visite|presentiel/', $s)) return 'presentiel';
   return 'recue';
 }
-const TT_STATUT = ['recue' => '0 - Non Contacté', 'tel' => '1 - En contact', 'presentiel' => '2 - En process',
+const TT_STATUT = ['recue' => '0 - Non Contacté', 'message' => '1 - En contact', 'tel' => '1 - En contact', 'presentiel' => '2 - En process',
   'proposition' => '3b - Contrat à envoyer', 'envoye' => '3b - Contrat à envoyer', 'signe' => '4 - Contrat signé', 'archive' => '3a - Profil refusé'];
 
 function tt_specialite(string $job): array {
@@ -104,7 +105,7 @@ function tt_sync_batch(string $uid, bool $restart): array {
   foreach ($apps as $a) {
     $cid = (string)($a['relationships']['candidate']['data']['id'] ?? ''); if ($cid === '') continue;
     $at = (string)($a['attributes']['created-at'] ?? '');
-    if (!isset($byCand[$cid]) || strcmp($at, (string)($byCand[$cid]['attributes']['created-at'] ?? '')) > 0) $byCand[$cid] = $a;
+    if (!isset($byCand[$cid]) || strcmp($at, (string)($byCand[$cid]['attributes']['created-at'] ?? '')) > 0) $byCand[(string)$cid] = $a;
   }
 
   $pdo = db(); $D = t('docs');
@@ -122,6 +123,7 @@ function tt_sync_batch(string $uid, bool $restart): array {
   $pdo->beginTransaction();
   try {
     foreach ($byCand as $cid => $a) {
+      $cid = (string)$cid;
       $c = $inc['candidates:' . $cid] ?? [];
       $jid = (string)($a['relationships']['job']['data']['id'] ?? '');
       $sid = (string)($a['relationships']['stage']['data']['id'] ?? '');
