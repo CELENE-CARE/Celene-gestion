@@ -236,14 +236,18 @@ function tt_diag(string $q): array {
   $out[] = 'Dernière synchronisation terminée : ' . ($info['at'] ?? 'jamais') . ' · commentaires récupérés alors : ' . ($info['res']['commentaires'] ?? 'aucun champ (synchro faite avant l\'ajout des commentaires)');
   if (empty($found['ttId'])) return ['ok' => true, 'lignes' => $out];
   $cid = rawurlencode((string)$found['ttId']);
-  foreach (['notes' => "/v1/notes?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'activités' => "/v1/activities?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'notes de la fiche' => "/v1/candidates/$cid/notes", 'activités de la fiche' => "/v1/candidates/$cid/activities"] as $lab => $path) {
+  foreach (['notes' => "/v1/notes?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'activités' => "/v1/activities?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'notes de la fiche' => "/v1/candidates/$cid/notes", 'activités de la fiche' => "/v1/candidates/$cid/activities", 'messages' => "/v1/messages?filter%5Bcandidate%5D=$cid&page%5Bsize%5D=30", 'messages de la fiche' => "/v1/candidates/$cid/messages"] as $lab => $path) {
     $r = tt_get($base . $path, $key);
     if (!$r['ok']) { $out[] = "$lab : erreur " . $r['code']; continue; }
     $data = (array)($r['json']['data'] ?? []);
     $keys = $data ? implode(', ', array_keys((array)($data[0]['attributes'] ?? []))) : '';
     $types = []; foreach ($data as $x) { $c = (string)($x['attributes']['code'] ?? $x['attributes']['type'] ?? ''); if ($c !== '') $types[$c] = ($types[$c] ?? 0) + 1; }
     $txt = ''; foreach ($data as $x) { foreach (['note', 'body', 'text', 'comment', 'data'] as $f) { $v = $x['attributes'][$f] ?? null; if (is_string($v) && trim(strip_tags($v)) !== '') { $txt = "champ « $f » : " . mb_substr(trim(strip_tags($v)), 0, 60) . '…'; break 2; } } }
+    $msgInfo = '';
+    foreach ($data as $x) { $code = (string)($x['attributes']['code'] ?? ''); if ($code !== '' && preg_match('/mess|mail|sms|repl|inbox|chat/i', $code)) { $msgInfo .= ' | ' . $code . ' le ' . substr((string)($x['attributes']['created-at'] ?? ''), 0, 16) . ' données : ' . implode(',', array_keys((array)($x['attributes']['data'] ?? []))) . ' relations : ' . implode(',', array_keys((array)($x['relationships'] ?? []))); } }
+    if ($data && preg_match('/messages/', $lab)) { $a0 = (array)($data[0]['attributes'] ?? []); $msgInfo .= ' | 1er message : ' . json_encode(array_map(fn($v) => is_string($v) ? mb_substr(strip_tags($v), 0, 40) : $v, $a0), JSON_UNESCAPED_UNICODE); }
     $out[] = "$lab : " . count($data) . ' élément(s)' . ($keys ? " · champs : $keys" : '') . ($types ? ' · types : ' . json_encode($types, JSON_UNESCAPED_UNICODE) : '') . ($txt ? " · $txt" : '');
+    if ($msgInfo) $out[] = '   ↳' . $msgInfo;
     usleep(250000);
   }
   return ['ok' => true, 'lignes' => $out];
