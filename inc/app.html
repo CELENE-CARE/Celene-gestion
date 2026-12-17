@@ -1070,7 +1070,9 @@ function openFreq(){
 }
 function vAccueil(){
   const r=role();const prenom=(S.me?.name||'').split(' ')[0];
-  const head=`<div class="hero"><div><h1>Bonjour${prenom?' '+esc(prenom):''}</h1><div class="lead">${frD(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div></div>`;
+  const t0=today();const noel=t0>='2026-12-14'&&t0<='2026-12-26';
+  const bonnet=noel?`<svg class="noel-hat" viewBox="0 0 64 56" aria-label="Joyeux Noël" role="img"><path d="M8 44 C14 22 30 6 50 10 C44 16 42 26 46 34 L52 44 Z" fill="#c8102e"/><path d="M50 10 C54 12 56 16 55 20" fill="none" stroke="#a00d25" stroke-width="2"/><rect x="4" y="40" width="52" height="11" rx="5.5" fill="#fffaf3" stroke="#e6dccd"/><circle cx="55" cy="22" r="6.5" fill="#fffaf3" stroke="#e6dccd"/></svg>`:'';
+  const head=`<div class="hero"><div><h1>${bonnet}Bonjour${prenom?' '+esc(prenom):''}</h1><div class="lead">${frD(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div></div>`;
   if(notReady(['ptype','recrutement']))return head+'<div class="skel">Chargement…</div>';
   const cw=mondayOf(new Date());const st=stats(cellsFor(cw));const stT=stats(cellsFor('type'));
   const all=Object.values(S.recrutement).filter(c=>!rxHorsSoin(c));
@@ -2097,6 +2099,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .st-ordre b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
 .st-org{display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
 @media(max-width:760px){.st-ins li{flex-wrap:wrap}.st-ia{width:100%;justify-content:flex-end}.st-card.big .st-date{font-size:20px}}
+.noel-hat{width:.95em;height:.83em;vertical-align:-.05em;margin-right:.28em;transform:rotate(-14deg);display:inline-block}
 </style>`);
 
 /* ========================= BOARD DE CONTACTS ========================= */
