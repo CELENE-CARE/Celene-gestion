@@ -804,7 +804,8 @@ function habResume(hab){const C=cfg();const parts=C.jours.map(d=>{const cs=C.cre
   return parts.length?`présente habituellement le ${parts.join(', le ')} <span class="muted">(d'après les ${hab.nb} semaines autour d'aujourd'hui, quelle que soit la salle)</span>`:`pas de jour régulier sur les ${hab.nb} dernières semaines`}
 function vPlanning(){
   const C=cfg();const w=S.week;const cells=cellsFor(w);const st=stats(cells);const conf=conflicts(cells);
-  const edit=canEditUI();const own=w!=='type'&&!!S.planning[w];
+  /* Planning en lecture seule : tout passe par Équipe (fiches, présence par période, occupations ponctuelles, absences) */
+  const edit=false;const own=w!=='type'&&!!S.planning[w];
   const hl=S.highlight||(isTeamR()?(S.roles[S.uid]?.equipeId||S.moi||''):'');
   let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):(curTV()===typeVerOn(today())?' · <span class="badge slate">Modèle appliqué chaque semaine · en cours</span>':' · <span class="badge acc">'+esc(tvLabel(curTV()))+'</span>')}`,
     `<div class="weeknav"><button class="btn sm ${w==='type'?'primary':''}" data-act="week-type">Semaine type</button><button class="btn sm ghost" data-act="week-prev" title="Semaine précédente">‹</button><button class="btn sm ${w!=='type'?'':'ghost'}" data-act="week-now">${w==='type'?'Semaines datées':frD(w,{day:'numeric',month:'short'})}</button><button class="btn sm ghost" data-act="week-next" title="Semaine suivante">›</button></div>`);
@@ -824,6 +825,7 @@ function vPlanning(){
     ${S.sel.from?`<button class="btn ${S.copyMode?'':'on'}" data-act="mode-move">Déplacer</button><button class="btn ${S.copyMode?'on':''}" data-act="mode-copy">Copier</button><button class="btn" data-act="toggle-prov">${S.sel.entry.endsWith('?')?'Confirmer':'Marquer « à confirmer »'}</button><button class="btn" data-act="remove-sel">Retirer du créneau</button>${!isTeamR()&&!S.sel.entry.startsWith('txt:')&&S.equipe[S.sel.entry.replace(/\?$/,'')]?'<button class="btn" data-act="sel-abs">Absence / vacances</button>':''}`:''}
     <button class="btn" data-act="desel" style="margin-left:auto">Terminer (Échap)</button></div>`}
   else if(edit){selbar=`<div class="muted" style="font-size:12.5px;margin-bottom:12px">Cliquez sur un nom puis sur un créneau pour le déplacer · glissez-déposez (Alt pour copier) · double-clic pour « à confirmer » · cliquez un nom puis la croix × (ou touche Suppr) pour retirer.</div>`}
+  else if(canEditUI()&&!team){selbar=`<div class="note" style="font-size:12.5px;margin-bottom:12px">Le planning se remplit tout seul depuis <a href="#equipe">Équipe</a> : salle et jours dans la fiche (« Présence par période »), changement ponctuel dans « Occupations ponctuelles », congés et absences dans « Absences &amp; congés » (par la praticienne elle-même ou le secrétariat).</div>`}
   // grille
   let g=`<div class="gridwrap"><table class="grid"><thead><tr><th class="corner" rowspan="2"></th>${C.jours.map((d,i)=>`<th class="day" colspan="${C.creneaux.length}">${d.label}${w!=='type'?`<span>${frD(addDays(w,i),{day:'numeric',month:'short'})}</span>`:''}</th>`).join('')}</tr>
   <tr>${C.jours.map(()=>C.creneaux.map((s,i)=>`<th class="slot ${i===C.creneaux.length-1?'pm':''}" title="${esc(s.horaire||'')}">${esc(s.label)}</th>`).join('')).join('')}</tr></thead><tbody>`;
@@ -2411,7 +2413,7 @@ const M=document.getElementById('main');
 M.addEventListener('click',async e=>{
   const t=e.target;
   // planning
-  if(curView()==='planning'&&canEditUI()){
+  if(curView()==='planning'&&false){
     const cx=t.closest('[data-chipx]');if(cx){removeSel();return}
     const mx=t.closest('[data-mchipx]');if(mx){mRemove(mx.dataset.mchipx);return}
   }
@@ -2424,7 +2426,7 @@ M.addEventListener('click',async e=>{
   }
   if(curView()==='planning'){
     const hlc=t.closest('[data-hl]');if(hlc){S.highlight=S.highlight===hlc.dataset.hl?'':hlc.dataset.hl;render();return}
-    if(canEditUI()){
+    if(false){
       const pal=t.closest('[data-pal]');
       if(pal&&typeLocked(pal.dataset.pal))return;
       if(pal){const ent=pal.dataset.pal;S.sel=(S.sel&&!S.sel.from&&S.sel.entry===ent)?null:{entry:ent};render();return}
@@ -2545,7 +2547,7 @@ M.addEventListener('click',async e=>{
   const dr=t.closest('[data-drop]');if(dr){document.getElementById('fi-file')?.click();return}
 });
 function matchSpe(s){const n=norm(s);if(!n)return'';const m=[['gyn','Gynécologue médical'],['general','Médecin généraliste'],['kine','Kinésithérapeute'],['osteo','Ostéopathe'],['psy','Psychologue'],['nutri','Diététicienne'],['diet','Diététicienne'],['sage','Sage-femme'],['infirm','Infirmière'],['onco','Oncologue'],['secret','Secrétariat / accueil'],['accueil','Secrétariat / accueil']].find(([k])=>n.includes(k));return m?m[1]:s}
-M.addEventListener('dblclick',e=>{if(curView()!=='planning'||!canEditUI())return;const chip=e.target.closest('[data-chip]');if(chip)toggleProv(chip.dataset.k,+chip.dataset.chip)});
+M.addEventListener('dblclick',e=>{if(curView()!=='planning'||true)return;const chip=e.target.closest('[data-chip]');if(chip)toggleProv(chip.dataset.k,+chip.dataset.chip)});
 M.addEventListener('input',e=>{
   const t=e.target;const act=t.dataset.act;
   if(act==='eq-q'){S.eq.q=t.value;render()}
@@ -2596,6 +2598,7 @@ document.getElementById('nav').addEventListener('click',()=>{});
 M.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='studio'){e.preventDefault();if(canEditUI())addStudio(f);return}if(f.dataset.form==='libre'){e.preventDefault();const v=f.t.value.trim();if(!v)return;S.sel={entry:'txt:'+v};render()}});
 // glisser-déposer
 M.addEventListener('dragstart',e=>{
+  if(curView()==='planning'){e.preventDefault();return}
   const chip=e.target.closest&&e.target.closest('[data-chip]');const pal=e.target.closest&&e.target.closest('[data-pal]');const kc=e.target.closest&&e.target.closest('.kcard');
   const mch=e.target.closest&&e.target.closest('[data-mchip]');const mro=e.target.closest&&e.target.closest('[data-mroom]');
   if(S.week==='type'&&curView()==='planning'){const ent=mch||mro?S.pv.membre:chip?(cellsFor(S.week)[chip.dataset.k]||[])[+chip.dataset.chip]:pal?pal.dataset.pal:null;if(ent&&typeLocked(ent)){e.preventDefault();return}}
