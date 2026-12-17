@@ -1060,7 +1060,7 @@ function openRpDoc(){
 const pName=id=>{const p=S.equipe[id];return p?[p.prenom,p.nom].filter(Boolean).join(' '):'?'};
 function vRempl(){
   ensureRemp();const R=role();const isRp=R==='remplacante';const admin=canEditUI();const wr=canWriteData();
-  const head=pageHead(isRp?'Remplacements':'Absences & remplacements',isRp?'Les vacations disponibles au centre Celene : choisissez celles que vous prenez.':`Absences déclarées par les praticiennes et vacations à remplacer sur les ${RP_WEEKS} prochaines semaines`,(admin?'<button class="btn" data-act="rp-doc">Document récapitulatif</button><button class="btn primary" data-act="abs-new">+ Déclarer une absence</button>':''));
+  const head=pageHead(isRp?'Remplacements':'Absences & remplacements',isRp?'Les vacations disponibles au centre Celene : choisissez celles que vous prenez.':`Absences déclarées par les praticiennes et vacations à remplacer sur les ${RP_WEEKS} prochaines semaines`,(admin?'<button class="btn" data-act="rp-doc">Document récapitulatif</button><button class="btn primary" data-act="go-abs">Déclarer une absence (Équipe)</button>':''));
   if(notReady(['config','equipe','ptype','abs','rempl']))return head+'<div class="skel">Chargement…</div>';
   const allSlots=rpSlots();const RM=S.rempl||{};const me=S.uid;
   const F=S.rpf=S.rpf||{salle:'',prof:'',st:''};
@@ -1087,7 +1087,8 @@ function vRempl(){
   const ouv=[];Object.values(S.equipe||{}).forEach(p=>(p.remplOuv||[]).forEach(o=>ouv.push({p,o})));
   const ouvT=`<div class="section"><h2>Remplacements autorisés <small>${ouv.length} règle${ouv.length>1?'s':''}</small></h2><p class="muted" style="font-size:12.5px;margin:0 0 10px">Créneaux ouverts aux remplaçantes avec l'accord de la titulaire, même quand elle n'est pas là d'habitude. On les ajoute ou les retire dans la fiche Équipe de la médecin (partie « Remplacements »).</p>${ouv.length?`<div class="tablewrap" style="max-height:none"><table class="data"><thead><tr><th>Titulaire</th><th>Créneaux ouverts</th><th></th></tr></thead><tbody>${ouv.map(x=>`<tr><td><b>${esc(pName(x.p.id))}</b></td><td>${esc(affLabel(x.o))}</td><td><button class="btn sm ghost" data-act="rp-fiche" data-id="${x.p.id}">Ouvrir la fiche</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">Aucun créneau ouvert pour l\'instant.</div>'}</div>`;
   const tabs=`<div class="toolbar"><div class="seg">${[['abs','Absences'+(dec.length?' ('+dec.length+' à décider)':'')],['ouv','Remplacements autorisés'],['vac','Synthèse · remplacements à pourvoir ('+libres.length+')']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="rp-tab" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
-  const body=tab==='abs'?decB+absT:tab==='ouv'?ouvT:`<div class="section"><h2>Vacations à remplacer <small>${RP_WEEKS} prochaines semaines</small></h2></div>`+fbar+(slots.length?byWeek(slots):`<div class="empty"><b>${F.salle||F.prof||F.st?'Aucune vacation pour ces filtres':'Rien à remplacer sur les prochaines semaines'}</b></div>`);
+  const absNote=`<p class="muted" style="font-size:12.5px;margin:0 0 12px">Les absences et congés se déclarent à un seul endroit : <a href="#equipe" data-act="go-abs">Équipe › Absences &amp; congés</a> (par la praticienne elle-même ou le secrétariat). Ici, on décide seulement de les ouvrir ou non au remplacement.</p>`;
+  const body=tab==='abs'?decB+absNote+absT:tab==='ouv'?ouvT:`<div class="section"><h2>Vacations à remplacer <small>${RP_WEEKS} prochaines semaines</small></h2></div>`+fbar+(slots.length?byWeek(slots):`<div class="empty"><b>${F.salle||F.prof||F.st?'Aucune vacation pour ces filtres':'Rien à remplacer sur les prochaines semaines'}</b></div>`);
   return head+dbBanner()+notifPanel()+kp+tabs+body+note;
 }
 function openAbs(forMe){
@@ -2525,6 +2526,7 @@ M.addEventListener('click',async e=>{
       case'agd-on':{const a=(S.abs||{})[id];if(!a)break;if(!await confirmBox('Vous venez finalement ?','L\'absence est annulée et les responsables sont prévenus.','Confirmer'))break;notify('retour',a);delete S.abs[id];render();write('absences/'+id,()=>S.db.doc('absences/'+id).delete(),'absence');break}
       case'abs-me':if(!(S.roles[S.uid]?.equipeId||S.moi)){toast('Choisissez d\'abord votre nom.',1);break}openAbs(true);break;
       case'rp-tab':S.rpTab=id;render();break;
+      case'go-abs':e.preventDefault&&e.preventDefault();S.tm=S.tm||{};S.tm.tab='absences';go('equipe');break;
       case'rp-fiche':openEq(id);break;
       case'abs-rok':case'abs-rno':{const a0=S.abs[id];if(!a0)break;const v=act==='abs-rok';a0.remplOk=v;render();write('absences/'+id,()=>S.db.doc('absences/'+id).update({remplOk:v}),'absence');toast(v?'Absence ouverte au remplacement : les remplaçantes la voient.':'Pas de remplacement pour cette absence.');break}
       case'abs-del':if(await confirmBox('Supprimer cette absence ?','Les vacations correspondantes ne seront plus proposées aux remplaçantes.','Supprimer',1)){if(isTeamR()&&S.abs[id])notify('retour',S.abs[id]);delete S.abs[id];render();write('absences/'+id,()=>S.db.doc('absences/'+id).delete(),'absence')}break;
