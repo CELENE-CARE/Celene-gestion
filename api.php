@@ -124,6 +124,11 @@ try {
       }
       out(['ok' => true]);
 
+    case 'associes':
+      if ($LVL < LEVELS['interact']) fail('permission_denied', 403);
+      $st = db()->query("SELECT id, nom FROM " . t('users') . " WHERE actif = 1 AND niveau = 'admin' ORDER BY nom");
+      out(['associes' => array_map(fn($r) => ['id' => 'u' . $r['id'], 'nom' => $r['nom']], $st->fetchAll())]);
+
     case 'tt_status':
       if ($LVL < LEVELS['interact']) fail('permission_denied', 403);
       require_once __DIR__ . '/inc/teamtailor.php';
