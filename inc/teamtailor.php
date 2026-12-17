@@ -183,10 +183,10 @@ function tt_notes_batch(array $run, string $key, string $uid): array {
     foreach ((array)($r['json']['data'] ?? []) as $n) {
       $at = (string)($n['attributes']['created-at'] ?? '');
       if (substr($at, 0, 10) < $since) { $old = true; continue; }
-      $cid = (string)($n['relationships']['candidate']['data']['id'] ?? ''); if ($cid === '') continue;
+      $cid = (string)($n['relationships']['candidate']['data']['id'] ?? $n['attributes']['candidate-id'] ?? ''); if ($cid === '') continue;
       $txt = trim(strip_tags((string)($n['attributes']['note'] ?? $n['attributes']['body'] ?? $n['attributes']['text'] ?? '')));
       if ($txt === '') continue;
-      $uidN = (string)($n['relationships']['user']['data']['id'] ?? '');
+      $uidN = (string)($n['relationships']['user']['data']['id'] ?? $n['attributes']['user-id'] ?? '');
       $notes[$cid][] = ['id' => (string)$n['id'], 'date' => substr($at, 0, 10), 'texte' => mb_substr($txt, 0, 4000), 'par' => $uidN];
     }
     $url = $old ? null : ($r['json']['links']['next'] ?? null); $pages++;
