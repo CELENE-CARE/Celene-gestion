@@ -1217,14 +1217,17 @@ function perSection(id){const C=cfg();const p=S.equipe[id]||{};const L=(p.period
 function syncPeriodes(pid){const p=S.equipe[pid];if(!p||!S.db)return;const PS=(p.periodes||[]).filter(x=>x.du);
   const T=JSON.parse(JSON.stringify(S.planning.type||{}));T.versions=T.versions||{};
   const vs=()=>Object.keys(T.versions).sort();const vOn=d=>{let r='';vs().forEach(v=>{if(v<=d)r=v});return r};const cellsOf=v=>(v?(T.versions[v]||{}).cells:T.cells)||{};
+  const mineIn=v=>Object.keys(cellsOf(v)).filter(k=>(cellsOf(v)[k]||[]).some(e=>e.replace(/\?$/,'')===pid));
+  /* ce que les périodes ont placé (pour ne retirer que ça, jamais une place mise à la main) */
+  const prev=JSON.parse(JSON.stringify(p.perAdd||Object.fromEntries((p.perVers||[]).map(v=>[v,mineIn(v)]))));
   const bounds=[];PS.forEach(x=>{bounds.push(x.du);if(x.au)bounds.push(addDays(x.au,1))});
-  bounds.sort().forEach(b=>{if(!T.versions[b])T.versions[b]={cells:JSON.parse(JSON.stringify(cellsOf(vOn(b))))}});
-  const prev=p.perVers||[];const ctrl=[];
-  vs().forEach(v=>{const per=PS.find(x=>x.du<=v&&(!x.au||v<=x.au));if(!per&&!prev.includes(v)&&!bounds.includes(v))return;
-    const cells=JSON.parse(JSON.stringify(cellsOf(v)));Object.keys(cells).forEach(k=>{cells[k]=(cells[k]||[]).filter(e=>e.replace(/\?$/,'')!==pid);if(!cells[k].length)delete cells[k]});
-    if(per&&per.salle)(per.slots||[]).forEach(sl=>{const [d,c]=sl.split('_');const k=key(d,c,per.salle);(cells[k]=cells[k]||[]).push(pid)});
-    T.versions[v].cells=cells;ctrl.push(v)});
-  p.perVers=ctrl;write('equipe/'+pid,()=>S.db.doc('equipe/'+pid).update({perVers:ctrl}),'équipe');return saveType(T)}
+  bounds.sort().forEach(b=>{if(!T.versions[b]){const src=vOn(b);T.versions[b]={cells:JSON.parse(JSON.stringify(cellsOf(src)))};prev[b]=(prev[src]||[]).slice()}});
+  const added={};
+  vs().forEach(v=>{const per=PS.find(x=>x.du<=v&&(!x.au||v<=x.au));const old=prev[v]||[];if(!per&&!old.length)return;
+    const cells=JSON.parse(JSON.stringify(cellsOf(v)));old.forEach(k=>{if(cells[k]){cells[k]=cells[k].filter(e=>e.replace(/\?$/,'')!==pid);if(!cells[k].length)delete cells[k]}});
+    const ks=[];if(per&&per.salle)(per.slots||[]).forEach(sl=>{const [d,c]=sl.split('_');const k=key(d,c,per.salle);const arr=cells[k]=cells[k]||[];if(!arr.some(e=>e.replace(/\?$/,'')===pid)){arr.push(pid);ks.push(k)}});
+    T.versions[v].cells=cells;if(ks.length)added[v]=ks});
+  p.perAdd=added;delete p.perVers;write('equipe/'+pid,()=>S.db.doc('equipe/'+pid).update({perAdd:added}),'équipe');return saveType(T)}
 function affSection(id){const C=cfg();const p=S.equipe[id]||{};const L=p.affect||[];const sl=semType(id);
   return`<div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
   <h3 style="font-family:var(--serif);font-weight:500;text-transform:uppercase;font-size:13px;margin:0 0 6px">Occupations ponctuelles</h3>
