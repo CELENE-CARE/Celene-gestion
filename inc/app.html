@@ -947,7 +947,10 @@ function mPlace(ds,opt){ // opt: {fromK} déplacer ; {room} affecter une salle
   if(!opt.room||opt.fromK)S.msel=null;
   applyCells(ch);
 }
-function mRemove(k){const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
+/* Semaine type : les personnes qui ont une fiche Équipe se gèrent depuis leur fiche (une seule porte d'entrée) */
+function typeLocked(entry){if(S.week!=='type'||!entry)return false;const id=String(entry).replace(/\?$/,'');if(id.startsWith('txt:')||!S.equipe[id])return false;
+  toast('Pour '+pName(id)+', la semaine type se modifie dans sa fiche Équipe (« Présence par période »).');try{openEq(id)}catch(e){}return true}
+function mRemove(k){if(typeLocked(S.pv.membre))return;const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
 /* Retirer : seulement ici, ou ici et toutes les semaines / périodes qui suivent (comme sur Doctolib) */
 async function removeAsk(k,ent,doThis){const w=S.week;const id=ent.replace(/\?$/,'');const same=e=>e.replace(/\?$/,'')===id;
   if(w==='type'){doThis();return}
@@ -2407,6 +2410,7 @@ M.addEventListener('click',async e=>{
     const mx=t.closest('[data-mchipx]');if(mx){mRemove(mx.dataset.mchipx);return}
   }
   if(curView()==='planning'&&S.pv.mode==='membre'&&canEditUI()){
+    if(S.week==='type'&&(t.closest('[data-mroom]')||t.closest('[data-mchip]'))&&typeLocked(S.pv.membre))return;
     const mr=t.closest('[data-mroom]');if(mr){const r=mr.dataset.mroom;S.msel=(S.msel&&!S.msel.k&&S.msel.room===r)?null:{room:r};render();return}
     const mc=t.closest('[data-mchip]');const md=t.closest('td[data-ds]');
     if(mc&&!(S.msel&&(S.msel.room||S.msel.k!==mc.dataset.mchip)&&md&&S.msel.k&&S.msel.k.split('_').slice(0,2).join('_')!==md.dataset.ds)&&!(S.msel&&S.msel.room&&!S.msel.k)){const k=mc.dataset.mchip;S.msel=(S.msel&&S.msel.k===k)?null:{k};render();return}
@@ -2416,10 +2420,11 @@ M.addEventListener('click',async e=>{
     const hlc=t.closest('[data-hl]');if(hlc){S.highlight=S.highlight===hlc.dataset.hl?'':hlc.dataset.hl;render();return}
     if(canEditUI()){
       const pal=t.closest('[data-pal]');
+      if(pal&&typeLocked(pal.dataset.pal))return;
       if(pal){const ent=pal.dataset.pal;S.sel=(S.sel&&!S.sel.from&&S.sel.entry===ent)?null:{entry:ent};render();return}
       const chip=t.closest('[data-chip]');const cell=t.closest('td.cell');
       if(chip&&!(S.sel&&S.sel.from&&S.sel.from!==chip.dataset.k)&&!(S.sel&&!S.sel.from)){
-        const k=chip.dataset.k,idx=+chip.dataset.chip;const ent=(cellsFor(S.week)[k]||[])[idx];
+        const k=chip.dataset.k,idx=+chip.dataset.chip;const ent=(cellsFor(S.week)[k]||[])[idx];if(typeLocked(ent))return;
         if(S.sel&&S.sel.from===k&&S.sel.idx===idx)S.sel=null;else S.sel={from:k,idx,entry:ent};render();return}
       if(cell&&S.sel){placeInto(cell.dataset.k,e.altKey?true:undefined);return}
     }
@@ -2587,6 +2592,7 @@ M.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='studio'){e
 M.addEventListener('dragstart',e=>{
   const chip=e.target.closest&&e.target.closest('[data-chip]');const pal=e.target.closest&&e.target.closest('[data-pal]');const kc=e.target.closest&&e.target.closest('.kcard');
   const mch=e.target.closest&&e.target.closest('[data-mchip]');const mro=e.target.closest&&e.target.closest('[data-mroom]');
+  if(S.week==='type'&&curView()==='planning'){const ent=mch||mro?S.pv.membre:chip?(cellsFor(S.week)[chip.dataset.k]||[])[+chip.dataset.chip]:pal?pal.dataset.pal:null;if(ent&&typeLocked(ent)){e.preventDefault();return}}
   if(mch){S.drag={type:'mchip',k:mch.dataset.mchip}}
   else if(mro){S.drag={type:'mroom',room:mro.dataset.mroom}}
   else if(chip){const k=chip.dataset.k,idx=+chip.dataset.chip;S.drag={type:'chip',k,idx,entry:(cellsFor(S.week)[k]||[])[idx]}}
