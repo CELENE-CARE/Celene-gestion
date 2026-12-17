@@ -806,12 +806,10 @@ function vPlanning(){
   const C=cfg();const w=S.week;const cells=cellsFor(w);const st=stats(cells);const conf=conflicts(cells);
   const edit=canEditUI();const own=w!=='type'&&!!S.planning[w];
   const hl=S.highlight||(isTeamR()?(S.roles[S.uid]?.equipeId||S.moi||''):'');
-  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):(typeVers().length?' · <span class="badge slate">'+(curTV()===typeVerOn(today())?'En cours':esc(tvLabel(curTV())))+'</span>':' · <span class="badge slate">Modèle appliqué à toutes les semaines</span>')}`,
+  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):' · <span class="badge slate">Modèle appliqué chaque semaine</span>'}`,
     `<div class="weeknav"><button class="btn sm ${w==='type'?'primary':''}" data-act="week-type">Semaine type</button><button class="btn sm ghost" data-act="week-prev" title="Semaine précédente">‹</button><button class="btn sm ${w!=='type'?'':'ghost'}" data-act="week-now">${w==='type'?'Semaines datées':frD(w,{day:'numeric',month:'short'})}</button><button class="btn sm ghost" data-act="week-next" title="Semaine suivante">›</button></div>`);
   if(notReady(['config','equipe','ptype']))return head+'<div class="skel">Chargement du planning…</div>';
-  if(w==='type'&&(typeVers().length||edit)){const now=typeVerOn(today());const cv=curTV();const others=['',...typeVers()].filter(v=>v!==now);
-    const opt=others.length?`<select class="in" data-act="tv-pick" style="width:auto;max-width:270px;flex:none;padding:5px 28px 5px 10px;font-size:12.5px"><option value="">Autres périodes (${others.length})…</option>${others.map(v=>`<option value="${v||'base'}" ${v===cv&&cv!==now?'selected':''}>${esc(tvLabel(v))}${(v||'')<now?' · passée':' · à venir'}</option>`).join('')}</select>`:'';
-    head+=`<div class="tv-bar">${cv===now?'':`<span class="muted">Vous regardez une autre période.</span><button class="btn sm primary" data-act="tv-sel" data-id="${now||'base'}">Revenir à la semaine type en cours</button>`}${opt}${edit?`<button class="btn sm ghost" data-act="tv-new" title="Nouvelle semaine type qui s'applique à partir d'une date (réorganisation des salles)">+ Nouvelle à partir du…</button>${cv&&cv!==now?'<button class="btn sm ghost" data-act="tv-del" style="color:var(--danger)">Supprimer cette période</button>':''}`:''}</div>`}
+  if(w==='type')S.typeVer=typeVerOn(today());
   const team=isTeamR();ensureRemp();
   let kp=team?'':`<div class="kpis">
     <div class="kpi"><div class="l">Taux d'occupation</div><div class="v">${pct(st.rate)}</div><div class="s">${st.occ} demi-journées sur ${st.tot}</div></div>
@@ -905,7 +903,10 @@ function abbr(m){if(!m)return'';const a={'Médecin généraliste':'MG','Gynécol
 
 async function applyCells(changes){ // changes: {key: array}
   const w=S.week;const db=S.db;if(!db)return;
-  if(w==='type'){const v=curTV();const T=JSON.parse(JSON.stringify(S.planning.type||{}));setTypeCells(T,v,Object.assign({},typeCells(v),changes));await saveType(T);return}
+  if(w==='type'){const v=curTV();const T=JSON.parse(JSON.stringify(S.planning.type||{}));const old=typeCells(v);setTypeCells(T,v,Object.assign({},old,changes));
+    /* une modification de la semaine type vaut aussi pour les semaines types qui suivent (périodes créées depuis Équipe) */
+    typeVers().filter(x=>x>v).forEach(x=>{const c=T.versions[x].cells=T.versions[x].cells||{};Object.entries(changes).forEach(([k,arr])=>{const o=old[k]||[];arr=arr||[];const add=arr.filter(e=>!o.includes(e)),rem=o.filter(e=>!arr.includes(e));const cur=(c[k]||[]).filter(e=>!rem.includes(e));add.forEach(e=>{if(!cur.includes(e))cur.push(e)});if(cur.length)c[k]=cur;else delete c[k]})});
+    await saveType(T);return}
   if(w!=='type'&&!S.ready.pweek){toast('Semaine en cours de chargement, réessayez dans un instant.');return}
   const path='planning/'+w;const ref=db.doc(path);
   const exists=w==='type'?!!S.planning.type:!!S.planning[w];
@@ -948,6 +949,7 @@ function mPlace(ds,opt){ // opt: {fromK} déplacer ; {room} affecter une salle
 function mRemove(k){const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
 /* Retirer : seulement ici, ou ici et toutes les semaines / périodes qui suivent (comme sur Doctolib) */
 async function removeAsk(k,ent,doThis){const w=S.week;const id=ent.replace(/\?$/,'');const same=e=>e.replace(/\?$/,'')===id;
+  if(w==='type'){doThis();return}
   let start,vs;if(w==='type'){start=curTV();vs=['',...typeVers()].filter(v=>v>start).filter(v=>(typeCells(v)[k]||[]).some(same))}else{start=w;vs=['',...typeVers()].filter(v=>v>=typeVerOn(w)).filter(v=>(typeCells(v)[k]||[]).some(same))}
   if(!vs.length){doThis();return}
   const who=(person(ent).full||person(ent).label||'cette personne');
