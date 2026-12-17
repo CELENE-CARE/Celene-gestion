@@ -3378,9 +3378,14 @@ function rxSynthese(){
     const tip=d?`Actualisée le ${frD(d,{day:'numeric',month:'long',year:'numeric'})}`+(u.prochaine?` · à refaire le ${frD(u.prochaine,{day:'numeric',month:'long'})}`:''):'Jamais actualisée';
     return`<td class="syn-c syn-${st}" data-rxsyn="${p.id}|${k}" title="${esc(tip+(u.parMed?' · à faire par '+(u.qui||'un médecin'):''))}"><b>${d?frD(d,{day:'numeric',month:'short'}):'jamais'}</b>${u.urgent?'<small><b style="display:inline">URGENT</b></small>':u.pause?'<small>en pause</small>':u.prochaine?`<small>→ ${frD(u.prochaine,{day:'numeric',month:'short'})}</small>`:''}${u.parMed?`<span class="syn-med">${esc(u.qui||'par un médecin')}</span>`:''}</td>`};
   const C=Object.values(S.cabinets||{}).sort((a,b)=>tier(a)-tier(b)||norm(a.nom).localeCompare(norm(b.nom)));const E=P.concat(C);
-  const cols=P.map(p=>`<th>${esc(p.nom)}</th>`).join('')+C.map((c,i)=>`<th class="syn-cab${i?'':' first'}">${esc(c.nom)}</th>`).join('');
-  const body=RX_PFG.map(g=>{const sp=spes.filter(x=>x.g===g);if(!sp.length)return'';return`<tr class="syn-grow"><th colspan="${E.length+1}">${esc(g.l)}</th></tr>`+sp.map(x=>`<tr><th class="syn-pf">${esc(RX_PFL[x.k]||rxSpeL(x.k))}</th>${P.map(p=>cell(p,x.k)).join('')}${C.map((c,i)=>cell(c,x.k).replace('<td class="','<td class="syn-cabc'+(i?'':' first')+' ')).join('')}</tr>`).join('')}).join('');
-  const tbl=`<div class="tablewrap syn-wrap" style="max-height:none"><table class="data syn"><thead>${C.length?`<tr><th></th><th colspan="${P.length}" class="syn-g">Plateformes d'annonces</th><th colspan="${C.length}" class="syn-g syn-cab first">Cabinets de recrutement · relances</th></tr>`:''}<tr><th>Spécialité</th>${cols}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const med=spes.filter(x=>x.g.id==='medical'),para=spes.filter(x=>x.g.id!=='medical');
+  const mk=(title,sub,rows,ents,nP)=>{if(!ents.length)return'';const head=`<tr><th>Spécialité</th>${ents.map((e,i)=>`<th class="${i>=nP?'syn-cab'+(i===nP&&nP?' first':''):''}">${esc(e.nom)}</th>`).join('')}</tr>`;
+    const grp=nP&&ents.length>nP?`<tr><th></th><th colspan="${nP}" class="syn-g">Plateformes d'annonces</th><th colspan="${ents.length-nP}" class="syn-g syn-cab first">Cabinets de recrutement · relances</th></tr>`:'';
+    const body=rows.map(x=>`<tr><th class="syn-pf">${esc(RX_PFL[x.k]||rxSpeL(x.k))}</th>${ents.map((e,i)=>{const c=cell(e,x.k);return i>=nP?c.replace('<td class="','<td class="syn-cabc'+(i===nP&&nP?' first':'')+' '):c}).join('')}</tr>`).join('');
+    return`<div class="syn-h"><h2>${title}</h2><span class="muted">${sub}</span></div><div class="tablewrap syn-wrap" style="max-height:none"><table class="data syn"><thead>${grp}${head}</thead><tbody>${body}</tbody></table></div>`};
+  const tbl=mk('Médical · plateformes d\'annonces','dernière publication → prochaine',med,P,P.length)
+    +(C.length?mk('Médical · cabinets de recrutement','dernière relance → prochaine relance',med,C,0):`<div class="syn-h"><h2>Médical · cabinets de recrutement</h2></div><p class="muted" style="font-size:13px;margin:0 0 8px">Aucun cabinet pour l'instant : ajoutez-en dans Plateformes & annonces › Cabinets de recrutement.</p>`)
+    +mk('Paramédical · plateformes et cabinets','publications et relances',para,P.concat(C),P.length);
   const kp=`<div class="kpis"><div class="kpi"><div class="l">Annonces suivies</div><div class="v">${tot}</div><div class="s">sur ${P.length} plateforme${P.length>1?'s':''}</div></div>
     <div class="kpi"><div class="l">En retard</div><div class="v" style="${late?'color:#b3261e':''}">${late}</div><div class="s">date de réactualisation dépassée</div></div>
     <div class="kpi"><div class="l">À refaire sous 3 jours</div><div class="v">${due3}</div><div class="s">${never?never+' jamais actualisée'+(never>1?'s':''):'&nbsp;'}</div></div>
@@ -3422,6 +3427,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .syn-pause b{font-weight:500}
 .syn-no{color:var(--line)}
 .syn .first{border-left:2px solid var(--ink)}
+.syn-h{display:flex;align-items:baseline;gap:12px;margin:26px 0 10px}.syn-h h2{font-size:15px;margin:0;text-transform:uppercase;letter-spacing:.04em}.syn-h .muted{font-size:12.5px}
 .syn th.syn-cab{background:#eef1f6}
 .syn-add{color:var(--muted);font-size:16px}
 .syn-med{display:block;margin-top:3px;font-size:10.5px;font-weight:600;letter-spacing:.02em;color:#3f5872;background:#e7edf4;border-radius:999px;padding:1px 7px;width:max-content;margin-left:auto;margin-right:auto;max-width:130px;overflow:hidden;text-overflow:ellipsis}
