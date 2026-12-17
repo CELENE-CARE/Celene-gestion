@@ -3478,13 +3478,14 @@ function ttLoad(force){if(S.tt.loading||(S.tt.st&&!force)||!S.canWrite)return;S.
   scheduleRender()}).catch(()=>{S.tt.loading=false})}
 function ttAgo(iso){if(!iso)return'';const m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(m<1)return'à l\'instant';if(m<60)return'il y a '+m+' min';const h=Math.round(m/60);if(h<24)return'il y a '+h+' h';return'le '+frD(iso.slice(0,10),{day:'numeric',month:'short'})}
 function ttBar(){if(!S.canWrite)return'';ttLoad();const st=S.tt.st;if(!st)return'';
-  const txt=S.tt.busy?'Synchronisation Teamtailor en cours…':st.configured?`Teamtailor connecté · synchronisé ${ttAgo(st.lastSync)||'jamais'}`:'Teamtailor n\'est pas encore connecté';
+  const txt=S.tt.busy?'Synchronisation Teamtailor en cours… '+(S.tt.prog||''):st.configured?`Teamtailor connecté · synchronisé ${ttAgo(st.lastSync)||'jamais'}`:'Teamtailor n\'est pas encore connecté';
   return`<div class="tt-bar"><span class="tt-dot ${st.configured?'on':''}"></span><span>${esc(txt)}</span>${st.configured?`<button class="btn sm" data-tt="sync" ${S.tt.busy?'disabled':''}>Synchroniser maintenant</button>`:''}<button class="btn sm ghost" data-tt="open">${st.configured?'Réglages Teamtailor':'Connecter Teamtailor'}</button></div>`}
-function ttSync(silent){if(S.tt.busy)return;S.tt.busy=true;scheduleRender();
-  ttApi('tt_sync').then(r=>{S.tt.busy=false;if(!r.ok){if(!silent)toast(r.msg||'Synchronisation impossible.',1);return}
+function ttSync(silent){if(S.tt.busy)return;S.tt.busy=true;S.tt.prog='';scheduleRender();
+  const step=(suite,n)=>ttApi('tt_sync',{suite}).then(r=>{if(r.ok&&!r.done&&n<120){S.tt.prog=r.candidatures+' candidatures lues…';scheduleRender();return step(true,n+1)}return r});
+  step(false,0).then(r=>{S.tt.busy=false;S.tt.prog='';if(!r.ok){if(!silent)toast(r.msg||'Synchronisation impossible.',1);scheduleRender();return}
     if(S.tt.st)S.tt.st.lastSync=new Date().toISOString();
     if(!silent||r.nouveaux||r.etapesChangees)toast(`Teamtailor : ${r.nouveaux} nouveau${r.nouveaux>1?'x':''} candidat${r.nouveaux>1?'s':''}, ${r.misAJour} mis à jour${r.etapesChangees?', '+r.etapesChangees+' changement'+(r.etapesChangees>1?'s':'')+' d\'étape':''}.`);
-    ttLoad(true);scheduleRender()}).catch(e=>{S.tt.busy=false;scheduleRender();if(!silent)toast((e&&e.message)||'Synchronisation impossible.',1)})}
+    ttLoad(true);scheduleRender()}).catch(e=>{S.tt.busy=false;scheduleRender();if(!silent)toast('Synchronisation interrompue ('+((e&&(e.message||e.code))||'serveur indisponible')+'). Réessayez ; si ça recommence, dites-le à Claude.',1)})}
 function ttOpen(){const st=S.tt.st||{};const adm=!!st.canEdit;
   drawer('Teamtailor',`<div class="form" id="tt-form">
     <div class="full note">${st.configured?`<b>Connecté.</b> Clé enregistrée sur le serveur (se termine par « ${esc(st.keyEnd)} »). Dernière synchronisation : ${esc(ttAgo(st.lastSync)||'jamais')}.${st.lastResult?` ${st.lastResult.personnes} personnes lues, ${st.lastResult.nouveaux} ajoutées.`:''}`:'<b>Pas encore connecté.</b> Collez ci-dessous la clé API créée dans Teamtailor (Paramètres › Intégrations › Clés API, portée « Admin », permission « Lire »).'}</div>

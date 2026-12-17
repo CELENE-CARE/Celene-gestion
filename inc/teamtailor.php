@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 const TT_VERSION = '20240904';
 const TT_BASES = ['eu' => 'https://api.teamtailor.com', 'na' => 'https://api.na.teamtailor.com'];
-const TT_MAX_PAGES = 60; /* 60 x 30 = 1 800 candidatures au maximum par synchronisation */
+const TT_PAGES_PER_CALL = 5; /* 5 x 30 candidatures par appel : chaque appel reste court (limite de temps OVH) */
 
 function secrets_table(): string {
   $T = t('secrets');
@@ -76,14 +76,21 @@ function tt_specialite(string $job): array {
   return [$spe ?: trim($job), preg_match('/rempla/', $j) ? 'Rempla' : 'Titulaire'];
 }
 
-function tt_sync(string $uid): array {
+function tt_sync(string $uid, bool $restart = true): array {
+  try { return tt_sync_batch($uid, $restart); }
+  catch (Throwable $e) { error_log('Celene Teamtailor : ' . $e->getMessage()); return ['ok' => false, 'msg' => 'Erreur pendant l\'import : ' . mb_substr($e->getMessage(), 0, 180)]; }
+}
+function tt_sync_batch(string $uid, bool $restart): array {
   $key = secret_get('tt_key');
   if (!$key) return ['ok' => false, 'msg' => 'Teamtailor n\'est pas encore connecté.'];
   $base = tt_base(secret_get('tt_region') ?: 'eu');
-  @set_time_limit(170);
-  $url = $base . '/v1/job-applications?include=candidate,job,stage&page%5Bsize%5D=30&sort=-created-at';
+  @set_time_limit(60);
+  $first = $base . '/v1/job-applications?include=candidate,job,stage&page%5Bsize%5D=30&sort=-created-at';
+  $run = json_decode((string)secret_get('tt_run'), true) ?: [];
+  if ($restart || empty($run['next'])) $run = ['next' => $first, 'candidatures' => 0, 'nouveaux' => 0, 'misAJour' => 0, 'etapesChangees' => 0, 'lots' => 0];
+  $url = $run['next'];
   $apps = []; $inc = []; $pages = 0;
-  while ($url && $pages < TT_MAX_PAGES) {
+  while ($url && $pages < TT_PAGES_PER_CALL) {
     $r = tt_get($url, $key);
     if (!$r['ok']) { if ($pages === 0) return ['ok' => false, 'msg' => $r['msg']]; break; }
     foreach ((array)($r['json']['data'] ?? []) as $a) $apps[] = $a;
@@ -143,13 +150,17 @@ function tt_sync(string $uid): array {
       }
       $d['ttId'] = $cid; $d['ttJob'] = $job; $d['ttStage'] = $ttStage; $d['ttMaj'] = $now; $d['maj'] = $now;
       if (!empty($c['links']['careersite-candidate-url'])) $d['ttUrl'] = (string)$c['links']['careersite-candidate-url'];
-      $ins->execute([$path, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $uid]);
+      $ins->execute([$path, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $uid]);
       $isNew ? $new++ : $upd++;
     }
     $pdo->exec("UPDATE " . t('meta') . " SET v = v + 1 WHERE k = 'rev'");
     $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-  $res = ['candidatures' => count($apps), 'personnes' => count($byCand), 'nouveaux' => $new, 'misAJour' => $upd, 'etapesChangees' => $moved, 'complet' => !$url];
-  secret_set('tt_info', json_encode(['at' => $now, 'res' => $res]));
+  $run['candidatures'] += count($apps); $run['nouveaux'] += $new; $run['misAJour'] += $upd; $run['etapesChangees'] += $moved; $run['lots']++;
+  $run['next'] = $url ?: '';
+  $done = !$url;
+  secret_set('tt_run', json_encode($run));
+  $res = ['candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'done' => $done];
+  if ($done) secret_set('tt_info', json_encode(['at' => $now, 'res' => $res + ['personnes' => $run['nouveaux'] + $run['misAJour']]]));
   return ['ok' => true] + $res;
 }

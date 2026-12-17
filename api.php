@@ -143,7 +143,7 @@ try {
     case 'tt_sync':
       if ($WLVL < LEVELS['interact']) fail('not_granted', 403);
       require_once __DIR__ . '/inc/teamtailor.php';
-      out(tt_sync($UID));
+      out(tt_sync($UID, empty($in->suite)));
 
     case 'network':
       if ($LVL < LEVELS['admin']) fail('permission_denied', 403);
