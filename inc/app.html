@@ -482,6 +482,7 @@ table.cm-pv .stock{background:var(--surface);border-left:1px solid var(--line);w
 .slotday .chip{display:inline-flex;margin:0}
 .chip .x{border:0;background:none;cursor:pointer;color:inherit;opacity:.55;padding:0 0 0 4px;font-size:14px;line-height:1}
 .chip .x:hover{opacity:1}
+.tv-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-6px 0 18px}
 .chip .x{flex:none;margin-left:auto;font-size:15px;opacity:.7}
 @media (max-width:760px){.slotday{grid-template-columns:1fr;gap:6px}}
 @media print{body.print-rp *{visibility:hidden!important}body.print-rp #rp-doc,body.print-rp #rp-doc *{visibility:visible!important}body.print-rp #rp-doc{position:absolute;left:0;top:0;width:100%;padding:24px}}
@@ -630,6 +631,10 @@ const canEditUI=()=>!isTeamR()&&!(S.preview&&S.preview!==realRole())&&S.canWrite
 const cfg=()=>S.config||DEFAULT_CONFIG;
 
 function toast(msg,err){const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),err?5200:2600)}
+function dateBox(title,text,ok='Valider'){return new Promise(res=>{
+  const L=$('#layer');L.innerHTML=`<div class="scrim" data-x></div><div class="modal" role="dialog"><h3>${esc(title)}</h3><p>${esc(text)}</p><input class="in" type="date" id="db-date" style="margin:4px 0 14px"><div class="row"><button class="btn" data-x>Annuler</button><button class="btn primary" data-ok>${esc(ok)}</button></div></div>`;
+  L.onclick=e=>{if(e.target.closest('[data-ok]')){const v=$('#db-date').value;if(!v){$('#db-date').focus();return}L.innerHTML='';L.onclick=null;res(v)}else if(e.target.closest('[data-x]')){L.innerHTML='';L.onclick=null;res('')}};
+})}
 function confirmBox(title,text,ok='Confirmer',danger){return new Promise(res=>{
   const L=$('#layer');L.innerHTML=`<div class="scrim" data-x></div><div class="modal" role="dialog"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn" data-x>Annuler</button><button class="btn ${danger?'danger':'primary'}" data-ok>${esc(ok)}</button></div></div>`;
   L.onclick=e=>{if(e.target.closest('[data-ok]')){L.innerHTML='';L.onclick=null;res(true)}else if(e.target.closest('[data-x]')){L.innerHTML='';L.onclick=null;res(false)}};
@@ -743,7 +748,16 @@ function partis(arr,date){return(arr||[]).map(e=>e.replace(/\?$/,'')).filter(id=
 /* Une occupation ponctuelle saisie dans la fiche reste visible même avant la date d'entrée */
 function affOn(id,date,room){const p=S.equipe[id];return!!p&&(p.affect||[]).some(a=>(!a.du||date>=a.du)&&(!a.au||date<=a.au)&&(!a.salle||a.salle===room))}
 function datedCells(cells,w){if(!w||w==='type')return cells;const J=cfg().jours;const out={};Object.entries(cells||{}).forEach(([k,arr])=>{const di=J.findIndex(d=>d.id===k.split('_')[0]);const date=di<0?'':addDays(w,di);out[k]=date?(arr||[]).filter(e=>{const id=e.replace(/\?$/,'');return id.startsWith('txt:')||presentOn(id,date)||affOn(id,date,k.split('_').slice(2).join('_'))}):arr});return out}
-function rawCellsFor(w){const own=S.planning[w];if(w!=='type'&&own&&own.cells)return own.cells;return(S.planning.type&&S.planning.type.cells)||{}}
+/* Semaines types successives : la base (« depuis le début ») puis des versions « à partir du … » rangées dans planning/type.versions */
+function typeVers(){return Object.keys((S.planning.type&&S.planning.type.versions)||{}).sort()}
+function curTV(){return typeVers().includes(S.typeVer)?S.typeVer:''}
+function typeCells(v){const T=S.planning.type||{};return(v?(((T.versions||{})[v]||{}).cells):T.cells)||{}}
+function typeVerOn(date){let r='';typeVers().forEach(v=>{if(v<=date)r=v});return r}
+function typeForWeek(w){if(!typeVers().length)return typeCells('');const J=cfg().jours;const out={};[...new Set(J.map((d,i)=>typeVerOn(addDays(w,i))))].forEach(v=>Object.entries(typeCells(v)).forEach(([k,arr])=>{const di=J.findIndex(d=>d.id===k.split('_')[0]);if(di>=0&&typeVerOn(addDays(w,di))===v)out[k]=arr}));return out}
+function tvLabel(v){const vs=typeVers();const i=v?vs.indexOf(v):-1;const nx=vs[i+1];const fin=nx?frD(addDays(nx,-1),{day:'numeric',month:'short',year:'numeric'}):'';return v?('À partir du '+frD(v,{day:'numeric',month:'short',year:'numeric'})+(fin?' jusqu\'au '+fin:'')):(nx?'Jusqu\'au '+fin:'Depuis le début')}
+function saveType(T){T.maj=new Date().toISOString();T.majPar=S.uid||null;S.planning.type=T;render();return write('planning/type',()=>S.db.doc('planning/type').set(T),'planning')}
+function setTypeCells(T,v,cells){if(v){T.versions=T.versions||{};T.versions[v]=Object.assign({},T.versions[v]||{},{cells})}else T.cells=cells}
+function rawCellsFor(w){if(w==='type')return typeCells(curTV());const own=S.planning[w];if(own&&own.cells)return own.cells;return typeForWeek(w)}
 function cellsFor(w){const own=S.planning[w];const raw=rawCellsFor(w);return datedCells((w==='type'||(own&&own.cells))?raw:withAff(raw,w),w)}
 /* Affectations ponctuelles (fiche Équipe) : sur une période, la personne occupe telle salle à tel moment au lieu de la semaine type */
 function withAff(base,w){const C=cfg();const P=[];Object.values(S.equipe||{}).forEach(p=>(p.affect||[]).forEach(a=>P.push(Object.assign({mid:p.id},a))));if(!P.length)return base;
@@ -787,9 +801,10 @@ function vPlanning(){
   const C=cfg();const w=S.week;const cells=cellsFor(w);const st=stats(cells);const conf=conflicts(cells);
   const edit=canEditUI();const own=w!=='type'&&!!S.planning[w];
   const hl=S.highlight||(isTeamR()?(S.roles[S.uid]?.equipeId||S.moi||''):'');
-  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):' · <span class="badge slate">Modèle appliqué à toutes les semaines</span>'}`,
+  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):(typeVers().length?' · <span class="badge slate">'+esc(tvLabel(curTV()))+'</span>':' · <span class="badge slate">Modèle appliqué à toutes les semaines</span>')}`,
     `<div class="weeknav"><button class="btn sm ${w==='type'?'primary':''}" data-act="week-type">Semaine type</button><button class="btn sm ghost" data-act="week-prev" title="Semaine précédente">‹</button><button class="btn sm ${w!=='type'?'':'ghost'}" data-act="week-now">${w==='type'?'Semaines datées':frD(w,{day:'numeric',month:'short'})}</button><button class="btn sm ghost" data-act="week-next" title="Semaine suivante">›</button></div>`);
   if(notReady(['config','equipe','ptype']))return head+'<div class="skel">Chargement du planning…</div>';
+  if(w==='type'&&(typeVers().length||edit)){const vs=['',...typeVers()];head+=`<div class="tv-bar"><span class="muted">Semaines types :</span>${vs.map(v=>`<button class="btn sm ${curTV()===v?'primary':''}" data-act="tv-sel" data-id="${v||'base'}">${esc(tvLabel(v))}</button>`).join('')}${edit?`<button class="btn sm ghost" data-act="tv-new" title="Nouvelle semaine type qui s'applique à partir d'une date (réorganisation des salles)">+ Nouvelle à partir du…</button>${curTV()?'<button class="btn sm ghost" data-act="tv-del" style="color:var(--danger)">Supprimer cette semaine type</button>':''}`:''}</div>`}
   const team=isTeamR();ensureRemp();
   let kp=team?'':`<div class="kpis">
     <div class="kpi"><div class="l">Taux d'occupation</div><div class="v">${pct(st.rate)}</div><div class="s">${st.occ} demi-journées sur ${st.tot}</div></div>
@@ -883,6 +898,7 @@ function abbr(m){if(!m)return'';const a={'Médecin généraliste':'MG','Gynécol
 
 async function applyCells(changes){ // changes: {key: array}
   const w=S.week;const db=S.db;if(!db)return;
+  if(w==='type'){const v=curTV();const T=JSON.parse(JSON.stringify(S.planning.type||{}));setTypeCells(T,v,Object.assign({},typeCells(v),changes));await saveType(T);return}
   if(w!=='type'&&!S.ready.pweek){toast('Semaine en cours de chargement, réessayez dans un instant.');return}
   const path='planning/'+w;const ref=db.doc(path);
   const exists=w==='type'?!!S.planning.type:!!S.planning[w];
@@ -977,7 +993,7 @@ const ABS_MOTIFS=['Vacances','Absence','Formation','Congé maladie / maternité'
 const RP_WEEKS=8;
 function ensureRemp(){if(S.rpSub||!S.db)return;S.rpSub=true;S.abs=S.abs||{};S.rempl=S.rempl||{};subCol('abs',S.db.collection('absences'),s=>{S.abs=docsToMap(s)});subCol('rempl',S.db.collection('remplacements'),s=>{S.rempl=docsToMap(s)})}
 function isAbsent(id,date,cr){return Object.values(S.abs||{}).some(a=>a.membre===id&&a.debut<=date&&(a.fin||a.debut)>=date&&(!a.creneau||a.creneau===cr))}
-function rawWeekCells(w){const own=S.planning[w];return(own&&own.cells)?own.cells:((S.planning.type&&S.planning.type.cells)||{})}
+function rawWeekCells(w){if(w==='type')return typeCells(curTV());const own=S.planning[w];return(own&&own.cells)?own.cells:typeForWeek(w)}
 function weekCells(w){return cellsFor(w)}
 function rpSlots(){
   const C=cfg();const out=[];const t=today();const cw=mondayOf(new Date());
@@ -1081,7 +1097,7 @@ function vAccueil(){
   const bonnet=noel?`<svg class="noel-hat" viewBox="0 0 64 56" aria-label="Joyeux Noël" role="img"><path d="M8 44 C14 22 30 6 50 10 C44 16 42 26 46 34 L52 44 Z" fill="#c8102e"/><path d="M50 10 C54 12 56 16 55 20" fill="none" stroke="#a00d25" stroke-width="2"/><rect x="4" y="40" width="52" height="11" rx="5.5" fill="#fffaf3" stroke="#e6dccd"/><circle cx="55" cy="22" r="6.5" fill="#fffaf3" stroke="#e6dccd"/></svg>`:'';
   const head=`<div class="hero"><div><h1>${bonnet}Bonjour${prenom?' '+esc(prenom):''}</h1><div class="lead">${frD(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div></div>`;
   if(notReady(['ptype','recrutement']))return head+'<div class="skel">Chargement…</div>';
-  const cw=mondayOf(new Date());const st=stats(cellsFor(cw));const stT=stats(cellsFor('type'));
+  const cw=mondayOf(new Date());const st=stats(cellsFor(cw));const stT=stats(typeCells(typeVerOn(today())));
   const all=Object.values(S.recrutement).filter(c=>!rxHorsSoin(c)&&rxMine(c));
   const aEnvoyer=all.filter(c=>stOf(c)==='3b - Contrat à envoyer');
   const aRelancer=all.filter(c=>c.contratEnvoye&&!c.contratSigne&&!CLOSED_ST.includes(stOf(c)));
@@ -1191,7 +1207,7 @@ function affSection(id){const C=cfg();const p=S.equipe[id]||{};const L=p.affect|
   <div class="form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <label class="full">Salle<select class="in" id="aff-salle">${C.salles.map(r=>`<option value="${r.id}">${esc(salleLabel(r))}</option>`).join('')}<option value="">Aucune salle (ne travaille pas)</option></select></label>
     <div class="full"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px">Demi-journées concernées <span class="muted" style="font-weight:400">(cochez celles qui changent)</span></div>
-    <div style="overflow-x:auto"><table class="data" id="aff-grid" style="font-size:12.5px"><thead><tr><th></th>${C.jours.map(d=>`<th style="text-align:center;padding:6px 4px">${esc(d.label.slice(0,3))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(c=>`<tr><td style="padding:6px 8px;white-space:nowrap">${esc(c.label)}</td>${C.jours.map(d=>{const cells=(S.planning.type&&S.planning.type.cells)||{};const on=C.salles.some(r=>(cells[key(d.id,c.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id));return`<td style="text-align:center;padding:6px 4px"><input type="checkbox" data-slot="${d.id}_${c.id}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>
+    <div style="overflow-x:auto"><table class="data" id="aff-grid" style="font-size:12.5px"><thead><tr><th></th>${C.jours.map(d=>`<th style="text-align:center;padding:6px 4px">${esc(d.label.slice(0,3))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(c=>`<tr><td style="padding:6px 8px;white-space:nowrap">${esc(c.label)}</td>${C.jours.map(d=>{const cells=typeCells(typeVerOn(today()));const on=C.salles.some(r=>(cells[key(d.id,c.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id));return`<td style="text-align:center;padding:6px 4px"><input type="checkbox" data-slot="${d.id}_${c.id}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>
     <label>Du <span class="muted" style="font-weight:400">(vide = dès maintenant)</span><input class="in" type="date" id="aff-du"></label><label>Au inclus <span class="muted" style="font-weight:400">(vide = sans fin)</span><input class="in" type="date" id="aff-au"></label>
   </div><button class="btn sm primary" data-act="aff-add" data-id="${id}" style="margin-top:10px">+ Ajouter cette occupation</button></div>`}
 function openEq(id){
@@ -2355,11 +2371,15 @@ M.addEventListener('click',async e=>{
       case'eq-scope':if(window.celeneCentres){window.celeneCentres.setScope(a.dataset.v);render()}break;
       case'go-site':S.rec.tab='candidats';S.rx.spe='';go('recrutement');break;
       case'preview-off':S.preview='';render();break;
-      case'week-type':S.week='type';S.sel=null;subWeek();render();break;
+      case'week-type':S.week='type';S.sel=null;S.typeVer=typeVerOn(today());subWeek();render();break;
+      case'tv-sel':S.typeVer=id==='base'?'':id;S.sel=null;S.msel=null;render();break;
+      case'tv-new':{const d=await dateBox('Nouvelle semaine type','À partir de quelle date s\'applique-t-elle ? Elle part d\'une copie de la semaine type en vigueur à cette date : vous n\'aurez qu\'à déplacer ce qui change. Les semaines déjà ajustées à la main ne changent pas.','Créer');if(!d)break;if(typeVers().includes(d)){S.typeVer=d;render();break}
+        const T=JSON.parse(JSON.stringify(S.planning.type||{}));setTypeCells(T,d,JSON.parse(JSON.stringify(typeCells(typeVerOn(d)))));S.typeVer=d;await saveType(T);toast('Semaine type créée '+tvLabel(d).toLowerCase()+'.');break}
+      case'tv-del':{const v=curTV();if(!v)break;if(await confirmBox('Supprimer cette semaine type ?',tvLabel(v)+' : les semaines concernées reprendront la semaine type précédente.','Supprimer',1)){const T=JSON.parse(JSON.stringify(S.planning.type||{}));delete T.versions[v];S.typeVer='';await saveType(T)}break}
       case'week-now':if(S.week==='type'){S.week=mondayOf(new Date());subWeek();render()}break;
       case'week-prev':case'week-next':{const base=S.week==='type'?mondayOf(new Date()):S.week;S.week=S.week==='type'?base:addDays(base,act==='week-prev'?-7:7);S.sel=null;subWeek();render();break}
       case'week-reset':if(await confirmBox('Revenir à la semaine type ?','Les ajustements faits sur cette semaine seront effacés.','Revenir à la semaine type',1)){const w=S.week;S.planning[w]=null;render();write('planning/'+w,()=>S.db.doc('planning/'+w).delete(),'planning')}break;
-      case'week-astype':if(await confirmBox('Remplacer la semaine type ?','La semaine type prendra la répartition de cette semaine. Les semaines déjà ajustées ne changent pas.','Remplacer')){const cells=JSON.parse(JSON.stringify(cellsFor(S.week)));const doc={cells,maj:new Date().toISOString(),majPar:S.uid||null};S.planning.type=doc;render();write('planning/type',()=>S.db.doc('planning/type').set(doc),'planning')}break;
+      case'week-astype':if(await confirmBox('Remplacer la semaine type ?','La semaine type prendra la répartition de cette semaine. Les semaines déjà ajustées ne changent pas.','Remplacer')){const cells=JSON.parse(JSON.stringify(cellsFor(S.week)));const T=JSON.parse(JSON.stringify(S.planning.type||{}));setTypeCells(T,typeVerOn(S.week),cells);saveType(T)}break;
       case'ctf-clear':Object.assign(S.ctf,{q:'',st:'',spe:'',env:'',sig:'',onb:'',mail:''});render();break;
       case'loc-new':openLoc(null);break;
       case'bc-new':openBc(null);break;
@@ -2885,11 +2905,12 @@ function teamHead(){return isTeamR()?pageHead('Équipe','Les professionnel·les 
 function presOf(p){if(!p)return{};if(p.presence)return p.presence;const o={};(p.joursContrat||[]).forEach(j=>o[j]='j');return o}
 function joursContratTxt(p){const pr=presOf(p);return cfg().jours.filter(d=>pr[d.id]).map(d=>d.label+(pr[d.id]==='am'?' matin':pr[d.id]==='pm'?' après-midi':''))}
 function syncTypeFromFiche(pid,doc,prev){const sh=doc.salleHab;if(!sh||!S.db)return;const pr=doc.presence||{};if(prev&&prev.salleHab===sh&&JSON.stringify(presOf(prev))===JSON.stringify(pr))return;
-  const C=cfg();const cells=JSON.parse(JSON.stringify(rawCellsFor('type')));Object.keys(cells).forEach(k=>{cells[k]=(cells[k]||[]).filter(e=>e.replace(/\?$/,'')!==pid);if(!cells[k].length)delete cells[k]});
-  let conf=0;Object.entries(pr).forEach(([d,m])=>C.creneaux.forEach(s=>{if(m!=='j'&&m!==s.id)return;const k=key(d,s.id,sh);const arr=cells[k]=cells[k]||[];if(arr.some(e=>!e.startsWith('txt:')))conf++;arr.push(pid)}));
-  const pdoc=Object.assign({},S.planning.type||{},{cells,maj:new Date().toISOString(),majPar:S.uid||null});S.planning.type=pdoc;render();write('planning/type',()=>S.db.doc('planning/type').set(pdoc),'planning');
+  const C=cfg();const T=JSON.parse(JSON.stringify(S.planning.type||{}));const cur=typeVerOn(today());let conf=0;
+  ['',...typeVers()].filter(v=>v>=cur).forEach(v=>{const cells=JSON.parse(JSON.stringify(typeCells(v)));Object.keys(cells).forEach(k=>{cells[k]=(cells[k]||[]).filter(e=>e.replace(/\?$/,'')!==pid);if(!cells[k].length)delete cells[k]});
+    Object.entries(pr).forEach(([d,m])=>C.creneaux.forEach(s=>{if(m!=='j'&&m!==s.id)return;const k=key(d,s.id,sh);const arr=cells[k]=cells[k]||[];if(arr.some(e=>!e.startsWith('txt:')))conf++;arr.push(pid)}));setTypeCells(T,v,cells)});
+  saveType(T);
   toast(conf?`Semaine type mise à jour. Attention : ${conf} demi-journée${conf>1?'s':''} déjà occupée${conf>1?'s':''} dans cette salle, à vérifier dans le planning.`:'Semaine type mise à jour avec sa salle habituelle.',conf?1:0)}
-function semType(id){const C=cfg();const cells=cellsFor('type');const out=[];C.jours.forEach(d=>C.creneaux.forEach(s=>{if(C.salles.some(r=>(cells[key(d.id,s.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id)))out.push(d.label.slice(0,3)+' '+(s.id==='am'?'matin':s.id==='pm'?'ap.-midi':s.label.toLowerCase()))}));return out}
+function semType(id){const C=cfg();const cells=typeCells(typeVerOn(today()));const out=[];C.jours.forEach(d=>C.creneaux.forEach(s=>{if(C.salles.some(r=>(cells[key(d.id,s.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id)))out.push(d.label.slice(0,3)+' '+(s.id==='am'?'matin':s.id==='pm'?'ap.-midi':s.label.toLowerCase()))}));return out}
 function pickMe(){if(S.roles[S.uid]?.equipeId&&S.equipe[S.roles[S.uid].equipeId])return'';const eqList=activeMembers();const me=meId();return`<div class="toolbar"><span class="muted">Je suis</span><select class="in" data-act="moi" style="width:260px"><option value="">— choisir mon nom —</option>${eqList.map(x=>`<option value="${x.id}" ${me===x.id?'selected':''}>${esc(pname(x.id))}</option>`).join('')}</select></div>`}
 function roNote(){return S.canWrite===false?`<div class="note" style="margin-bottom:18px">Votre accès à la plateforme est en lecture seule : pour déclarer une absence ou réserver un créneau, demandez à Celene un compte <b>Assistante ou remplaçante</b>.</div>`:''}
 
