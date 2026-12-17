@@ -3189,7 +3189,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rxc select{width:100%;height:30px;font-size:12px;margin-top:9px}
 .col.rx-over{box-shadow:inset 0 0 0 2px var(--ink);background:var(--peach-soft)}
 .rx-grp .kanban.rx-k{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(150px,1fr));gap:10px}
-.rx-pb{margin-bottom:26px}.rx-pt{cursor:pointer;font-size:13px!important;color:var(--ink)!important}.rx-pb .rx-k .col{min-height:70px}
+.rx-pb{margin-bottom:26px}.rx-rcb{grid-auto-columns:minmax(220px,1fr)}.rx-rcc{min-height:120px}.rx-pt{cursor:pointer;font-size:13px!important;color:var(--ink)!important}.rx-pb .rx-k .col{min-height:70px}
 .rx-top{position:sticky;top:8px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;margin-bottom:18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,248,241,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .rx-tab{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 15px;border:1.5px dashed transparent;border-radius:999px;background:none;font-weight:600;font-size:13px;color:var(--ink2);cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 .rx-tab span{font-weight:500;opacity:.6}
@@ -3324,6 +3324,7 @@ function rxCandidats(){
     <select class="in rx-sel ${R.spe?'on':''}" data-rxspesel="1" aria-label="Spécialité"><option value="">Par spécialité…</option>${specs.map(s=>`<option value="${s.k}" ${R.spe===s.k?'selected':''}>${esc(s.l)} (${actif(by[s.k]||[])})</option>`).join('')}</select>
     <span class="rx-sep"></span>
     ${[['archive','Archivés'],['recontacter','À recontacter']].map(([k,l])=>`<button type="button" class="rx-tab ${vue===k?'on':''}" data-rxvue="${k}" data-rxcol="${k}">${l} <span>${nH(k)}</span>${k==='recontacter'&&nDue?`<em>${nDue} à rappeler</em>`:''}</button>`).join('')}</div>`;
+  if(vue==='recontacter'&&!R.spe)return pills+rxRecontactProf(base);
   if(vue!=='board')return pills+`<div class="card" style="padding:6px 20px 14px">${rxHorsBody(vue)}</div>`;
   const list=(R.spe?(by[R.spe]||[]):base).filter(c=>!q||norm([c.nom,c.prenom,c.specialite,c.email,c.tel,c.prochaineEtape,c.commentaires,c.noteRecontact].join(' ')).includes(q));
   const due=base.filter(c=>rxEtape(c)==='recontacter'&&c.dateRecontact&&c.dateRecontact<=t);
@@ -3531,6 +3532,15 @@ document.getElementById('main').addEventListener('click',e=>{const r=e.target.cl
 /* ordre des blocs Par profession : médecins, puis kiné/ostéo, puis diététicien·ne, psy, sexologue, « Autres » en dernier */
 const RX_PROF_ORDER=['gyneco','gyneco-r','mg','mg-r','endoc','cardio','rhumato','onco','kine','osteo','diet','psy','sexo'];
 function RX_PROF_ORD(k){const i=RX_PROF_ORDER.indexOf(k);return k==='autre'?999:i<0?500:i}
+
+/* « À recontacter » : une colonne par profession, sur une seule page */
+function rxRecontactProf(base){const t=today();const L=base.filter(c=>rxEtape(c)==='recontacter');
+  if(!L.length)return`<div class="empty"><b>Personne à recontacter</b>Depuis la fiche d'un candidat, choisissez l'étape « À recontacter » avec une date : il apparaîtra ici, dans la colonne de sa profession.</div>`;
+  const by={};L.forEach(c=>{const k=rxSpeOf(c);(by[k]=by[k]||[]).push(c)});
+  const lab=k=>k==='autre'?'Autres':(RX_PFL[k]||(RX_SPE.find(x=>x.k===k)||{}).l||k);
+  const cols=Object.keys(by).sort((a,b)=>RX_PROF_ORD(a)-RX_PROF_ORD(b)).map(k=>{const it=by[k].sort((a,b)=>String(a.dateRecontact||'9').localeCompare(String(b.dateRecontact||'9')));const late=it.filter(c=>c.dateRecontact&&c.dateRecontact<=t).length;
+    return`<div class="col rx-rcc"><h4>${esc(lab(k))}<span>${it.length}</span>${late?`<em class="rx-attn">${late} à rappeler</em>`:''}</h4>${it.map(c=>`<div class="rxc" data-rxopen="${c.id}" style="cursor:pointer"><b>${esc([c.prenom,c.nom].filter(Boolean).join(' ')||'Sans nom')}</b><div class="sp">${esc(c.type||'')}</div><div class="meta">${c.dateRecontact?`<span class="badge ${c.dateRecontact<=t?'red':'sand'}">${c.dateRecontact<=t?'À rappeler · ':'Le '}${frD(c.dateRecontact,{day:'numeric',month:'short',year:'numeric'})}</span>`:'<span class="badge">sans date</span>'}</div>${c.noteRecontact?`<div class="next">→ ${esc(c.noteRecontact)}</div>`:''}</div>`).join('')}</div>`}).join('');
+  return`<div class="kanban rx-rcb">${cols}</div><p class="muted" style="font-size:12.5px;margin-top:8px">Une colonne par profession, les dates les plus proches en haut. Cliquez une carte pour ouvrir la fiche ; pour la remettre dans le recrutement, changez son étape dans la fiche.</p>`}
 function rxHist(u){return[...new Set((u&&u.hist||[]).concat(u&&u.derniere?[u.derniere]:[]).filter(Boolean))].sort().reverse()}
 const RX_FREQ=[[7,'Toutes les semaines'],[14,'Toutes les 2 semaines'],[21,'Toutes les 3 semaines'],[30,'Tous les mois'],[45,'Toutes les 6 semaines'],[60,'Tous les 2 mois']];
 function rxFreqOf(u){u=u||{};if(+u.freq)return +u.freq;if(u.prochaine&&u.derniere&&u.prochaine>u.derniere)return rxGap(u.derniere,u.prochaine);return 30}
