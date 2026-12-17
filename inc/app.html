@@ -1037,7 +1037,7 @@ function rpSlots(){
       const arr=(cells[key(d.id,s.id,r.id)]||[]).filter(isTit).map(x=>x.replace(/\?$/,''));const absents=arr.filter(id=>isAbsent(id,date,s.id));
       let motif=null,tit=[];
       if(arr.length&&absents.length===arr.length){const ok=absents.filter(id=>{const a=absFor(id,date,s.id);return a&&a.remplOk===true});if(ok.length){motif='absence';tit=ok}}
-      else if(!arr.length){const ouv=remplOuv(date,d.id,s.id,r.id);if(ouv.length){motif='ouvert';tit=ouv}}
+      else if(!arr.length){/* jamais remplacée pendant qu'elle travaille elle-même */const busy=id=>!isAbsent(id,date,s.id)&&C.salles.some(r2=>(cells[key(d.id,s.id,r2.id)]||[]).some(e=>e.replace(/\?$/,'')===id));const ouv=remplOuv(date,d.id,s.id,r.id).filter(id=>!busy(id));if(ouv.length){motif='ouvert';tit=ouv}}
       if(motif)out.push({id:date+'_'+s.id+'_'+r.id,date,d,s,r,motif,titulaires:tit});
     }))})}
   return out;
