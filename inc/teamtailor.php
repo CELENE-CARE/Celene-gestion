@@ -79,8 +79,12 @@ function tt_specialite(string $job): array {
 }
 
 function tt_sync(string $uid, bool $restart = true): array {
+  /* une seule synchronisation à la fois : évite de saturer l'hébergement quand plusieurs onglets la lancent */
+  $got = (int)db()->query("SELECT GET_LOCK('celene_tt_sync', 0)")->fetchColumn();
+  if (!$got) return ['ok' => false, 'busy' => true, 'msg' => 'Une synchronisation est déjà en cours (autre onglet ou automatique). Réessayez dans une minute.'];
   try { return tt_sync_batch($uid, $restart); }
   catch (Throwable $e) { error_log('Celene Teamtailor : ' . $e->getMessage()); return ['ok' => false, 'msg' => 'Erreur pendant l\'import : ' . mb_substr($e->getMessage(), 0, 180)]; }
+  finally { db()->query("SELECT RELEASE_LOCK('celene_tt_sync')"); }
 }
 function tt_sync_batch(string $uid, bool $restart): array {
   $key = secret_get('tt_key');
@@ -268,7 +272,7 @@ function tt_active_ids(): array {
   return $ids;
 }
 function tt_msgs_batch(array $run, string $key, string $base): array {
-  $ids = (array)($run['ids'] ?? []); $off = (int)($run['off'] ?? 0); $chunk = array_slice($ids, $off, 12); $found = []; $notesFound = [];
+  $ids = (array)($run['ids'] ?? []); $off = (int)($run['off'] ?? 0); $chunk = array_slice($ids, $off, 8); $found = []; $notesFound = [];
   foreach ($chunk as $cid) {
     $url = $base . '/v1/candidates/' . rawurlencode($cid) . '/activities?page%5Bsize%5D=30'; $last = null; $p = 0;
     while ($url && $p < 4) {
