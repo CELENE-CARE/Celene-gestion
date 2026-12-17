@@ -1072,7 +1072,7 @@ function openAbs(forMe){
   const C=cfg();const me=S.roles[S.uid]?.equipeId||S.moi||'';const t=today();
   const eq=Object.values(S.equipe).filter(p=>isActif(p)&&p.categorie!=='accueil').sort(byNom);
   drawer('Déclarer une absence',`<form class="form" data-form="abs">${forMe?`<input type="hidden" name="membre" value="${esc(me)}">`:`<label class="full">Praticien·ne<select class="in" name="membre" required><option value="">—</option>${eq.map(p=>`<option value="${p.id}">${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select></label>`}
-    <label>Du<input class="in" type="date" name="debut" value="${t}" min="${t}" required></label><label>Au (inclus)<input class="in" type="date" name="fin" value="${t}" min="${t}"></label>
+    <label>Du (inclus)<input class="in" type="date" name="debut" value="${t}" min="${t}" required></label><label>Au (inclus)<input class="in" type="date" name="fin" value="${t}" min="${t}"></label>
     <label>Créneau<select class="in" name="creneau"><option value="">Journée entière</option>${C.creneaux.map(c=>`<option value="${c.id}">${esc(c.label)} seulement</option>`).join('')}</select></label><label>Motif<select class="in" name="motif">${ABS_MOTIFS.map(m=>`<option>${m}</option>`).join('')}</select></label>
     <p class="muted full" style="font-size:12.5px;margin:0">Vos vacations sur cette période deviennent automatiquement disponibles pour les remplaçantes.</p></form>`,`<button class="btn" data-x>Annuler</button><button class="btn primary" data-submit="abs">Enregistrer</button>`);
 }
@@ -3000,7 +3000,7 @@ function openAbsTm(id,pre){
   const eq=activeMembers();const C=cfg();
   drawer(id?'Absence de '+pname(a.membre):'Déclarer une absence',`<form class="form" data-form="abs2" data-id="${id||''}">
     ${!team?`<label class="full">Personne<select class="in" name="membre" required><option value="">—</option>${eq.map(p=>`<option value="${p.id}" ${a.membre===p.id?'selected':''}>${esc(pname(p.id))}${p.metier?' · '+esc(p.metier):''}</option>`).join('')}</select></label>`:`<input type="hidden" name="membre" value="${esc(a.membre)}"><div class="full muted">Pour : <b style="color:var(--ink)">${esc(pname(a.membre))}</b></div>`}
-    <label>Du<input class="in" type="date" name="debut" value="${esc(a.debut)}" required></label>
+    <label>Du (inclus)<input class="in" type="date" name="debut" value="${esc(a.debut)}" required></label>
     <label>Au (inclus)<input class="in" type="date" name="fin" value="${esc(a.fin||a.debut)}"></label>
     <label>Créneau<select class="in" name="creneau"><option value="">Journée entière</option>${C.creneaux.map(c=>`<option value="${c.id}" ${a.creneau===c.id?'selected':''}>${esc(c.label)} seulement</option>`).join('')}</select></label>
     <label>Motif<select class="in" name="motif">${ABS_MOTIFS.map(m=>`<option ${a.motif===m?'selected':''}>${m}</option>`).join('')}</select></label>
