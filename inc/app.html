@@ -880,8 +880,7 @@ function vPlanning(){
   let pal=`<aside class="palette"><div style="display:flex;gap:6px;align-items:center"><select class="in" data-act="highlight" style="flex:1"><option value="">Surligner un·e praticien·ne…</option>${eqList.map(p=>`<option value="${p.id}" ${hl===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select></div>`;
   if(edit){
     pal+=Object.keys(CATS).filter(c=>groups[c]).map(c=>`<h3>${CATS[c]}</h3>${groups[c].map(p=>`<span class="chip c-${c} ${S.sel&&!S.sel.from&&S.sel.entry===p.id?'sel':''}" draggable="true" data-pal="${p.id}" title="${esc(p.metier||'')}"><i></i>${esc(p.prenom||p.nom)} <small>${esc(abbr(p.metier))}</small></span>`).join('')}`).join('');
-    pal+=`<h3>Nom libre</h3><form data-form="libre" style="display:flex;gap:6px"><input class="in" name="t" placeholder="ex. Rempla gynéco" style="flex:1;width:100%"><button class="btn sm">Placer</button></form>
-    <p class="muted" style="font-size:12px;line-height:1.5;margin:14px 0 0">Cliquez un nom ci-dessus puis les créneaux à remplir. Pour ajouter une personne à la liste : onglet <a href="#equipe">Équipe</a>.</p>`;
+    pal+=`<p class="muted" style="font-size:12px;line-height:1.5;margin:14px 0 0">Cliquez un nom ci-dessus puis les créneaux à remplir. Pour ajouter une personne à la liste : onglet <a href="#equipe">Équipe</a>.</p>`;
   }else{
     pal+=`<p class="muted" style="font-size:12.5px;line-height:1.55;margin-top:14px">Planning en lecture seule.</p>`;
     if(role()==='equipe'){pal+=`<h3>Je suis</h3><select class="in" data-act="moi" style="width:100%"><option value="">—</option>${eqList.map(p=>`<option value="${p.id}" ${S.moi===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select><p class="muted" style="font-size:12px">Vos créneaux seront surlignés.</p>`}
