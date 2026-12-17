@@ -806,10 +806,11 @@ function vPlanning(){
   const C=cfg();const w=S.week;const cells=cellsFor(w);const st=stats(cells);const conf=conflicts(cells);
   const edit=canEditUI();const own=w!=='type'&&!!S.planning[w];
   const hl=S.highlight||(isTeamR()?(S.roles[S.uid]?.equipeId||S.moi||''):'');
-  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):' · <span class="badge slate">Modèle appliqué chaque semaine</span>'}`,
+  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):(curTV()===typeVerOn(today())?' · <span class="badge slate">Modèle appliqué chaque semaine · en cours</span>':' · <span class="badge acc">'+esc(tvLabel(curTV()))+'</span>')}`,
     `<div class="weeknav"><button class="btn sm ${w==='type'?'primary':''}" data-act="week-type">Semaine type</button><button class="btn sm ghost" data-act="week-prev" title="Semaine précédente">‹</button><button class="btn sm ${w!=='type'?'':'ghost'}" data-act="week-now">${w==='type'?'Semaines datées':frD(w,{day:'numeric',month:'short'})}</button><button class="btn sm ghost" data-act="week-next" title="Semaine suivante">›</button></div>`);
   if(notReady(['config','equipe','ptype']))return head+'<div class="skel">Chargement du planning…</div>';
-  if(w==='type')S.typeVer=typeVerOn(today());
+  if(w==='type'&&typeVers().length){const now=typeVerOn(today());const cv=curTV();const all=['',...typeVers()];
+    head+=`<div class="tv-bar"><span class="muted">Périodes (changements définitifs de salle ou de créneau) :</span><select class="in" data-act="tv-pick" style="width:auto;max-width:330px;flex:none;padding:5px 28px 5px 10px;font-size:12.5px">${all.map(v=>`<option value="${v||'base'}" ${v===cv?'selected':''}>${esc(tvLabel(v))}${v===now?' · en cours':(v||'')<now?' · passée':' · à venir'}</option>`).join('')}</select>${cv!==now?`<button class="btn sm primary" data-act="tv-sel" data-id="${now||'base'}">Revenir à la période en cours</button>`:''}</div>`}
   const team=isTeamR();ensureRemp();
   let kp=team?'':`<div class="kpis">
     <div class="kpi"><div class="l">Taux d'occupation</div><div class="v">${pct(st.rate)}</div><div class="s">${st.occ} demi-journées sur ${st.tot}</div></div>
@@ -2542,7 +2543,7 @@ M.addEventListener('change',async e=>{
   if(t.dataset.ctf&&t.dataset.ctf!=='q'){S.ctf[t.dataset.ctf]=t.value;render();return}
   if(act==='pv-salle'){S.pv.salle=t.value;render()}
   else if(act==='pv-membre'){S.pv.membre=t.value;render()}
-  else if(act==='tv-pick'){if(t.value){S.typeVer=t.value==='base'?'':t.value;S.sel=null;S.msel=null;render()}}
+  else if(act==='tv-pick'){if(t.value!==undefined){S.typeVer=t.value==='base'?'':t.value;S.sel=null;S.msel=null;render()}}
   else if(act==='highlight'){S.highlight=t.value;render()}
   else if(act==='rpf'){S.rpf=S.rpf||{};S.rpf[t.dataset.k]=t.value;render()}
   else if(act==='moi'){S.moi=t.value;S.highlight=t.value;try{localStorage.setItem('celene-moi',t.value)}catch(err){}render()}
