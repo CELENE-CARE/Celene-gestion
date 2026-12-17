@@ -565,7 +565,7 @@ const DEFAULT_CONFIG={
   jours:[{id:'lun',label:'Lundi'},{id:'mar',label:'Mardi'},{id:'mer',label:'Mercredi'},{id:'jeu',label:'Jeudi'},{id:'ven',label:'Vendredi'},{id:'sam',label:'Samedi'}],
   creneaux:[{id:'am',label:'Matin',horaire:'08h30 – 14h30'},{id:'pm',label:'Après-midi',horaire:'14h45 – 20h45'}],
   salles:[
-    {id:'accueil',nom:'Accueil',sous:'Secrétariat',type:'accueil',taux:false},
+    {id:'accueil',nom:'Secrétariat',sous:'Accueil',type:'accueil',taux:false},
     {id:'s1',nom:'Salle 1',sous:'Généraliste',type:'medical',taux:true},
     {id:'s2',nom:'Salle 2',sous:'Généraliste',type:'medical',taux:true},
     {id:'s3',nom:'Salle 3',sous:'Gynécologie',type:'medical',taux:true},
@@ -853,7 +853,7 @@ function vPlanning(){
   if(!pv.membre)pv.membre=(team&&(S.roles[S.uid]?.equipeId||S.moi))||'';
   const dayHead=()=>`<thead><tr><th class="corner"></th>${C.jours.map((d,i)=>`<th class="day">${d.label}${w!=='type'?`<span>${frD(addDays(w,i),{day:'numeric',month:'short'})}</span>`:''}</th>`).join('')}</tr></thead>`;
   if(pv.mode==='salle'){
-    g=`<div class="rooms">${C.salles.filter(r=>r.type!=='accueil').map(r=>`<div><div class="rh"><h3>${esc(r.nom)}</h3><span class="muted">${esc(r.sous||'')}</span>${r.taux&&!team&&st.per[r.id]!==undefined?`<span class="badge acc" style="margin-left:auto">${pct(st.per[r.id]||0)} occupée</span>`:''}</div><div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${C.creneaux.map(s=>`<tr class="t-${r.type}"><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellTd(d,s,r,'pm')).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
+    g=`<div class="rooms">${C.salles.map(r=>`<div><div class="rh"><h3>${esc(r.nom)}</h3><span class="muted">${esc(r.sous||'')}</span>${r.taux&&!team&&st.per[r.id]!==undefined?`<span class="badge acc" style="margin-left:auto">${pct(st.per[r.id]||0)} occupée</span>`:''}</div><div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${C.creneaux.map(s=>`<tr class="t-${r.type}"><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellTd(d,s,r,'pm')).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
   }else if(pv.mode==='libres'){
     g=libresRecap();
   }else if(pv.mode==='membre'){
