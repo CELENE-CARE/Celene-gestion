@@ -482,6 +482,7 @@ table.cm-pv .stock{background:var(--surface);border-left:1px solid var(--line);w
 .slotday .chip{display:inline-flex;margin:0}
 .chip .x{border:0;background:none;cursor:pointer;color:inherit;opacity:.55;padding:0 0 0 4px;font-size:14px;line-height:1}
 .chip .x:hover{opacity:1}
+.chip .x{flex:none;margin-left:auto;font-size:15px;opacity:.7}
 @media (max-width:760px){.slotday{grid-template-columns:1fr;gap:6px}}
 @media print{body.print-rp *{visibility:hidden!important}body.print-rp #rp-doc,body.print-rp #rp-doc *{visibility:visible!important}body.print-rp #rp-doc{position:absolute;left:0;top:0;width:100%;padding:24px}}
 </style>
@@ -813,7 +814,7 @@ function vPlanning(){
   const RM=S.rempl||{},AB=Object.values(S.abs||{});const rawC=rawCellsFor(w);
   function cellTd(d,s,r,cls){const k=key(d.id,s.id,r.id);const arr=cells[k]||[];const di=C.jours.findIndex(x=>x.id===d.id);const date=w!=='type'?addDays(w,di):'';const rp=date&&RM[date+'_'+s.id+'_'+r.id];const gone=date&&!arr.length&&!rp?partis(rawC[k],date):[];
       return`<td class="cell ${cls} ${['accueil','studio'].includes(r.type)?'tint':''}" data-k="${k}">${arr.map((e,idx)=>{const p=person(e);const absent=date&&!p.id.startsWith('txt:')&&isAbsent(p.id.replace(/\?$/,''),date,s.id);if(absent)p.label+=' (absent·e)';const isSel=S.sel&&S.sel.from===k&&S.sel.idx===idx;const c=!team&&r.type!=='accueil'&&!p.id.startsWith('txt:')&&(conf[d.id+'_'+s.id+'_'+p.id.replace(/\?$/,'')]||0)>1;const dim=hl&&p.id.replace(/\?$/,'')!==hl;const isHl=hl&&!dim;
-        return`<span class="chip c-${p.cat} ${p.prov?'prov':''} ${c?'conflict':''} ${isSel?'sel':''} ${dim?'dim':''} ${isHl?'hl':''}" ${edit?'draggable="true"':''} data-chip="${idx}" data-k="${k}" title="${esc((p.full||p.label)+(p.metier?' — '+p.metier:'')+(p.prov?' (à confirmer)':'')+(c?' — déjà placé·e dans une autre salle sur ce créneau':''))}"><i></i>${esc(p.label)}${p.prov?' ?':''}</span>`}).join('')}${rp?`<span class="chip c-libre" title="Remplacement pris par ${esc(rp.remplacantNom||'')}"><i></i>↻ ${esc(rp.remplacantNom||'Remplaçante')}</span>`:''}${gone.length&&!team?`<span class="chip c-libre prov" title="Salle libérée : départ de ${esc(gone.map(pName).join(', '))}. Disponible pour une remplaçante ou une nouvelle personne."><i></i>Libre · départ</span>`:''}</td>`}
+        return`<span class="chip c-${p.cat} ${p.prov?'prov':''} ${c?'conflict':''} ${isSel?'sel':''} ${dim?'dim':''} ${isHl?'hl':''}" ${edit?'draggable="true"':''} data-chip="${idx}" data-k="${k}" title="${esc((p.full||p.label)+(p.metier?' — '+p.metier:'')+(p.prov?' (à confirmer)':'')+(c?' — déjà placé·e dans une autre salle sur ce créneau':''))}"><i></i>${esc(p.label)}${p.prov?' ?':''}${isSel&&edit?'<button type="button" class="x" data-chipx="1" title="Retirer de ce créneau" aria-label="Retirer de ce créneau">×</button>':''}</span>`}).join('')}${rp?`<span class="chip c-libre" title="Remplacement pris par ${esc(rp.remplacantNom||'')}"><i></i>↻ ${esc(rp.remplacantNom||'Remplaçante')}</span>`:''}${gone.length&&!team?`<span class="chip c-libre prov" title="Salle libérée : départ de ${esc(gone.map(pName).join(', '))}. Disponible pour une remplaçante ou une nouvelle personne."><i></i>Libre · départ</span>`:''}</td>`}
   { // toutes les salles : un bloc par jour, empilés (lundi, puis mardi…)
     const R=C.salles;
     g=`<div class="rooms">${C.jours.map((d,i)=>{let oc=0,tt=0;C.creneaux.forEach(s=>{const b=st.byDS[d.id+'_'+s.id]||[0,0];oc+=b[0];tt+=b[1]});
@@ -838,7 +839,7 @@ function vPlanning(){
     else{let n=0;const per={};
       const ms=S.msel;const hab=w==='type'?habitudes(pv.membre):null;
       const cellM=(d,s)=>{const hits=[];C.salles.forEach(r=>{const k=key(d.id,s.id,r.id);const e=(cells[k]||[]).find(x=>x.replace(/\?$/,'')===pv.membre);if(e){hits.push({r,k,prov:e.endsWith('?')});n++;per[r.nom]=(per[r.nom]||0)+1}});
-        return`<td class="cell pm" data-ds="${d.id}_${s.id}">${hits.map(h=>`<span class="chip c-${P.categorie||'autre'} ${h.prov?'prov':''} ${ms&&ms.k===h.k?'sel':''}" ${edit?'draggable="true"':''} data-mchip="${h.k}" title="${esc(h.r.nom+(h.r.sous?' — '+h.r.sous:''))}"><i></i>${esc(h.r.nom)}${h.prov?' ?':''}</span>`).join('')}${hits.length>1?'<div style="font-size:11px;color:var(--danger)">Deux salles en même temps</div>':''}${habCell(hab,d,s,P,hits)}</td>`};
+        return`<td class="cell pm" data-ds="${d.id}_${s.id}">${hits.map(h=>`<span class="chip c-${P.categorie||'autre'} ${h.prov?'prov':''} ${ms&&ms.k===h.k?'sel':''}" ${edit?'draggable="true"':''} data-mchip="${h.k}" title="${esc(h.r.nom+(h.r.sous?' — '+h.r.sous:''))}"><i></i>${esc(h.r.nom)}${h.prov?' ?':''}${edit?`<button type="button" class="x" data-mchipx="${h.k}" title="Retirer de ce créneau" aria-label="Retirer de ce créneau">×</button>`:''}</span>`).join('')}${hits.length>1?'<div style="font-size:11px;color:var(--danger)">Deux salles en même temps</div>':''}${habCell(hab,d,s,P,hits)}</td>`};
       const body=C.creneaux.map(s=>`<tr><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${C.jours.map(d=>cellM(d,s)).join('')}</tr>`).join('');
       g=`<div class="gridwrap"><table class="grid big">${dayHead()}<tbody>${body}</tbody></table></div><p class="muted who-cell" style="font-size:12.5px;margin-top:12px">${avatar(P)}<span><b style="color:var(--ink)">${esc([P.prenom,P.nom].filter(Boolean).join(' '))}</b> · ${w==='type'&&hab&&hab.nb?habResume(hab):`${n} demi-journée${n>1?'s':''} cette semaine${Object.keys(per).length?' — '+Object.entries(per).map(([k,v])=>esc(k)+' : '+v).join(', '):''}`}</span></p>`;}
   }
@@ -870,7 +871,7 @@ function vPlanning(){
     if(edit&&S.equipe[pv.membre]){const ms=S.msel;const occ=k=>(cells[k]||[]).filter(x=>x.replace(/\?$/,'')!==pv.membre).map(x=>person(x).label);
       mp=`<aside class="palette"><h3 style="margin-top:0">Salles</h3><p class="muted" style="font-size:12px;line-height:1.5;margin:0 0 10px">Glissez une salle sur un créneau (ou cliquez la salle puis le créneau). Déposée sur une demi-journée déjà prévue, elle change de salle.</p>${C.salles.map(r=>`<span class="chip c-${r.type==='medical'?'medical':r.type==='paramedical'?'paramedical':r.type==='accueil'?'accueil':'autre'} ${ms&&ms.room===r.id&&!ms.k?'sel':''}" draggable="true" data-mroom="${r.id}" style="display:flex;margin:0 0 6px"><i></i>${esc(r.nom)} <small>${esc(r.sous||'')}</small></span>`).join('')}
       ${ms&&ms.k?`<div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="m-prov">${(cells[ms.k]||[]).some(x=>x===pv.membre+'?')?'Confirmer':'À confirmer'}</button><button class="btn sm danger" data-act="m-del">Retirer ce créneau</button></div>`:''}
-      <p class="muted" style="font-size:12px;line-height:1.5;margin:14px 0 0">Pour déplacer une demi-journée, glissez son étiquette vers un autre créneau. Échap pour annuler.</p></aside>`}
+      <p class="muted" style="font-size:12px;line-height:1.5;margin:14px 0 0">Pour déplacer une demi-journée, glissez son étiquette vers un autre créneau. Pour la retirer, cliquez la croix ×. Échap pour annuler.</p></aside>`}
     const hint=edit&&S.msel?`<div class="selbar"><span>${S.msel.k?'Créneau sélectionné : cliquez un autre créneau pour le déplacer':'Salle sélectionnée : cliquez les créneaux à remplir'}</span><button class="btn" data-act="m-desel" style="margin-left:auto">Terminer (Échap)</button></div>`:'';
     return head+dbBanner()+kp+(mp?`<div class="plan-layout"><div>${switcher}${hint}${g}</div>${mp}</div>`:switcher+g);
   }
@@ -919,6 +920,7 @@ function mPlace(ds,opt){ // opt: {fromK} déplacer ; {room} affecter une salle
   if(!opt.room||opt.fromK)S.msel=null;
   applyCells(ch);
 }
+function mRemove(k){const id=S.pv.membre;if(!id||!k)return;const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);S.msel=null;applyCells({[k]:arr})}
 function removeSel(){const sel=S.sel;if(!sel||!sel.from)return;const src=(cellsFor(S.week)[sel.from]||[]).slice();src.splice(sel.idx,1);S.sel=null;applyCells({[sel.from]:src})}
 function toggleProv(k,idx){const src=(cellsFor(S.week)[k]||[]).slice();const e=src[idx];if(e==null)return;src[idx]=e.endsWith('?')?e.slice(0,-1):e+'?';if(S.sel&&S.sel.from===k)S.sel.entry=src[idx];applyCells({[k]:src})}
 
@@ -2316,6 +2318,10 @@ const M=document.getElementById('main');
 M.addEventListener('click',async e=>{
   const t=e.target;
   // planning
+  if(curView()==='planning'&&canEditUI()){
+    const cx=t.closest('[data-chipx]');if(cx){removeSel();return}
+    const mx=t.closest('[data-mchipx]');if(mx){mRemove(mx.dataset.mchipx);return}
+  }
   if(curView()==='planning'&&S.pv.mode==='membre'&&canEditUI()){
     const mr=t.closest('[data-mroom]');if(mr){const r=mr.dataset.mroom;S.msel=(S.msel&&!S.msel.k&&S.msel.room===r)?null:{room:r};render();return}
     const mc=t.closest('[data-mchip]');const md=t.closest('td[data-ds]');
@@ -2521,6 +2527,7 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.t
 document.addEventListener('drop',e=>{if(curView()!=='comptabilite'||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));handleFile(e.dataTransfer.files[0])});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('#layer').innerHTML){closeLayer();return}if(S.sel||S.msel){S.sel=null;S.msel=null;render()}}
+  if((e.key==='Delete'||e.key==='Backspace')&&S.msel&&S.msel.k&&S.pv.mode==='membre'&&curView()==='planning'&&canEditUI()&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();mRemove(S.msel.k);return}
   if((e.key==='Delete'||e.key==='Backspace')&&S.sel&&S.sel.from&&curView()==='planning'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();removeSel()}
 });
 
