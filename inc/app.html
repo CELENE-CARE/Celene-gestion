@@ -740,7 +740,9 @@ function person(entry){
 }
 function presentOn(id,date){const p=S.equipe[id];if(!p||!date)return true;if(p.dateSortie&&date>=p.dateSortie)return false;if(p.dateEntree&&date<p.dateEntree)return false;return true}
 function partis(arr,date){return(arr||[]).map(e=>e.replace(/\?$/,'')).filter(id=>!id.startsWith('txt:')&&S.equipe[id]&&!presentOn(id,date))}
-function datedCells(cells,w){if(!w||w==='type')return cells;const J=cfg().jours;const out={};Object.entries(cells||{}).forEach(([k,arr])=>{const di=J.findIndex(d=>d.id===k.split('_')[0]);const date=di<0?'':addDays(w,di);out[k]=date?(arr||[]).filter(e=>{const id=e.replace(/\?$/,'');return id.startsWith('txt:')||presentOn(id,date)}):arr});return out}
+/* Une occupation ponctuelle saisie dans la fiche reste visible même avant la date d'entrée */
+function affOn(id,date,room){const p=S.equipe[id];return!!p&&(p.affect||[]).some(a=>(!a.du||date>=a.du)&&(!a.au||date<=a.au)&&(!a.salle||a.salle===room))}
+function datedCells(cells,w){if(!w||w==='type')return cells;const J=cfg().jours;const out={};Object.entries(cells||{}).forEach(([k,arr])=>{const di=J.findIndex(d=>d.id===k.split('_')[0]);const date=di<0?'':addDays(w,di);out[k]=date?(arr||[]).filter(e=>{const id=e.replace(/\?$/,'');return id.startsWith('txt:')||presentOn(id,date)||affOn(id,date,k.split('_').slice(2).join('_'))}):arr});return out}
 function rawCellsFor(w){const own=S.planning[w];if(w!=='type'&&own&&own.cells)return own.cells;return(S.planning.type&&S.planning.type.cells)||{}}
 function cellsFor(w){const own=S.planning[w];const raw=rawCellsFor(w);return datedCells((w==='type'||(own&&own.cells))?raw:withAff(raw,w),w)}
 /* Affectations ponctuelles (fiche Équipe) : sur une période, la personne occupe telle salle à tel moment au lieu de la semaine type */
