@@ -133,6 +133,7 @@ try {
       if ($WLVL < LEVELS['admin']) fail('not_granted', 403);
       require_once __DIR__ . '/inc/teamtailor.php';
       if (!empty($in->remove)) { secret_set('tt_key', null); out(['ok' => true] + tt_status()); }
+      if (isset($in->since)) { $d = (string)$in->since; if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) fail('bad_request', 400); secret_set('tt_since', $d); secret_set('tt_run', null); if (empty($in->key)) out(['ok' => true] + tt_status()); }
       $key = trim((string)($in->key ?? '')); $region = ($in->region ?? 'eu') === 'na' ? 'na' : 'eu';
       if ($key === '' || strlen($key) > 300 || preg_match('/\s/', $key)) fail('bad_request', 400, 'Clé invalide.');
       $t = tt_test($key, $region);

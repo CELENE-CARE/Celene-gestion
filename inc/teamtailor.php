@@ -23,11 +23,12 @@ function secret_set(string $k, ?string $v): void {
   db()->prepare("INSERT INTO $T (k, v, maj) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE v = VALUES(v), maj = NOW()")->execute([$k, $v]);
 }
 
+function tt_since(): string { $v = (string)secret_get('tt_since'); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : gmdate('Y-m-d', strtotime('-6 months')); }
 function tt_status(): array {
   $key = secret_get('tt_key');
   $info = json_decode((string)secret_get('tt_info'), true) ?: [];
   return ['configured' => (bool)$key, 'region' => secret_get('tt_region') ?: 'eu',
-    'keyEnd' => $key ? substr($key, -4) : '', 'lastSync' => $info['at'] ?? '', 'lastResult' => $info['res'] ?? null];
+    'keyEnd' => $key ? substr($key, -4) : '', 'since' => tt_since(), 'lastSync' => $info['at'] ?? '', 'lastResult' => $info['res'] ?? null];
 }
 
 function tt_get(string $url, string $key): array {
@@ -89,14 +90,15 @@ function tt_sync_batch(string $uid, bool $restart): array {
   $first = $base . '/v1/job-applications?include=candidate,job,stage&page%5Bsize%5D=30&sort=-created-at';
   $run = json_decode((string)secret_get('tt_run'), true) ?: [];
   if ($restart || empty($run['next'])) $run = ['next' => $first, 'candidatures' => 0, 'nouveaux' => 0, 'misAJour' => 0, 'etapesChangees' => 0, 'lots' => 0];
-  $url = $run['next'];
+  $url = $run['next']; $since = tt_since();
   $apps = []; $inc = []; $pages = 0;
   while ($url && $pages < TT_PAGES_PER_CALL) {
     $r = tt_get($url, $key);
     if (!$r['ok']) { if ($pages === 0) return ['ok' => false, 'msg' => $r['msg']]; break; }
-    foreach ((array)($r['json']['data'] ?? []) as $a) $apps[] = $a;
+    $old = false;
+    foreach ((array)($r['json']['data'] ?? []) as $a) { if (substr((string)($a['attributes']['created-at'] ?? ''), 0, 10) < $since) { $old = true; continue; } $apps[] = $a; }
     foreach ((array)($r['json']['included'] ?? []) as $x) $inc[$x['type'] . ':' . $x['id']] = $x['attributes'] ?? [];
-    $url = $r['json']['links']['next'] ?? null; $pages++;
+    $url = $old ? null : ($r['json']['links']['next'] ?? null); $pages++; /* triées de la plus récente à la plus ancienne : on s'arrête à la date limite */
     if ($url) usleep(250000); /* reste sous la limite de 50 requêtes / 10 s */
   }
 
