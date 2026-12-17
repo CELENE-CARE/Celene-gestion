@@ -985,7 +985,7 @@ function libresWhen(f){return(f.date?frD(f.date,{weekday:'long',day:'numeric',mo
 function libresText(rows){const w=S.week||'type';const h=w==='type'?'':weekLabel(w)+'\n';const t=rows.filter(x=>x.open.length).map(x=>`${salleLabel(x.r)} : ${x.open.map(libresWhen).join(', ')}`).join('\n');return t?h+t:''}
 function libresBadge(f){if(f.pris)return`<span class="badge slate" title="Remplacement pris">Pris · ${esc(f.pris)}</span>`;
   if(f.motif==='absence')return`<span class="badge sand" title="${esc('Absence de '+f.who.map(pName).join(', '))}">Absence · ${esc(f.who.map(pName).join(', '))}</span>`;
-  if(f.motif==='depart')return`<span class="badge slate" title="${esc('Salle libérée : départ de '+f.who.map(pName).join(', '))}">Libre · départ</span>`;
+  if(f.motif==='depart')return`<span class="badge sage" title="${esc('Libre : '+f.who.map(id=>{const q=S.equipe[id];return pName(id)+(q&&q.dateEntree&&q.dateEntree>today()?' arrive le '+frD(q.dateEntree):' est partie')}).join(', '))}">Libre</span>`;
   return`<span class="badge ${f.note?'sand':'sage'}" title="${esc(f.note?'Note dans le planning : '+f.note:'Libre')}">${f.note?esc(f.note):'Libre'}</span>`}
 function libresRecap(){
   const C=cfg();const w=S.week||'type';const dated=w!=='type';const rows=libresData(w);const tot=rows.reduce((a,x)=>a+x.open.length,0);const pris=rows.reduce((a,x)=>a+x.free.length-x.open.length,0);
