@@ -3166,8 +3166,8 @@ const RX_SPE=[
  {k:'cardio',l:'Cardiologue',m:c=>/cardio/.test(norm(c.specialite))},
 ];
 const RX_PRESET={gyneco:['Gynécologue médical','Titulaire'],'gyneco-r':['Gynécologue médical','Rempla'],mg:['Médecin généraliste','Titulaire'],'mg-r':['Médecin généraliste','Rempla'],kine:['Kinésithérapeute'],osteo:['Ostéopathe'],psy:['Psychologue'],diet:['Diététicienne'],sexo:['Sexologue'],onco:['Oncologue'],rhumato:['Rhumatologue'],endoc:['Endocrinologue'],cardio:['Cardiologue']};
-const RX_PFG=[{id:'medical',l:'Médical',spes:['gyneco','mg','endoc','cardio','rhumato']},{id:'paramedical',l:'Paramédical',spes:['kine','osteo','psy','diet','sexo']}];
-const RX_PFL={gyneco:'Gynécologue',mg:'Médecin généraliste',endoc:'Endocrinologue',cardio:'Cardiologue',rhumato:'Rhumatologue',kine:'Kinésithérapeute',osteo:'Ostéopathe',psy:'Psychologue',diet:'Diététicien·ne',sexo:'Sexologue'};
+const RX_PFG=[{id:'medical',l:'Médical',spes:['gyneco','gyneco-r','mg','mg-r','endoc','cardio','rhumato']},{id:'paramedical',l:'Paramédical',spes:['kine','osteo','psy','diet','sexo']}];
+const RX_PFL={gyneco:'Gynécologue',mg:'Médecin généraliste','gyneco-r':'Gynécologue remplaçant·e','mg-r':'Médecin généraliste remplaçant·e',endoc:'Endocrinologue',cardio:'Cardiologue',rhumato:'Rhumatologue',kine:'Kinésithérapeute',osteo:'Ostéopathe',psy:'Psychologue',diet:'Diététicien·ne',sexo:'Sexologue'};
 const RX_SEED=['Annonces Médicales','Le Quotidien du Médecin','Annonce Facebook','Mailing Doctolib','Doctolib','AP-HP'];
 S.rx={dv:'pf',q:'',showArch:false,pd:null,spe:'',pfv:'base',pfs:'gyneco',anPf:'',anSpe:'',anView:'textes',closed:false,drag:null,sub:false,phSub:false};S.plateformes={};S.annonces={};S.photos={};
 document.head.insertAdjacentHTML('beforeend',`<style>
