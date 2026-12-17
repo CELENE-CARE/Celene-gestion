@@ -920,7 +920,7 @@ async function applyCells(changes){ // changes: {key: array}
     await write(path,()=>ref.update({cells:changes,maj:new Date().toISOString(),majPar:S.uid||null}),'planning');
   }
 }
-function placeInto(k,copyOverride){
+function placeInto(k,copyOverride){if(S.sel&&S.sel.locked){const e=S.sel.entry;S.sel=null;render();typeLocked(e);return}
   const sel=S.sel;if(!sel)return;
   const cells=cellsFor(S.week);const target=(cells[k]||[]).slice();
   const base=sel.entry.replace(/\?$/,'');
@@ -947,9 +947,10 @@ function mPlace(ds,opt){ // opt: {fromK} déplacer ; {room} affecter une salle
   applyCells(ch);
 }
 /* Semaine type : les personnes qui ont une fiche Équipe se gèrent depuis leur fiche (une seule porte d'entrée) */
-function typeLocked(entry){if(S.week!=='type'||!entry)return false;const id=String(entry).replace(/\?$/,'');if(id.startsWith('txt:')||!S.equipe[id])return false;
+function isTypeLocked(entry){if(S.week!=='type'||!entry)return false;const id=String(entry).replace(/\?$/,'');return !id.startsWith('txt:')&&!!S.equipe[id]}
+function typeLocked(entry){if(!isTypeLocked(entry))return false;const id=String(entry).replace(/\?$/,'');
   toast('Pour '+pName(id)+', la semaine type se modifie dans sa fiche Équipe (« Présence par période »).');try{openEq(id)}catch(e){}return true}
-function mRemove(k){if(typeLocked(S.pv.membre))return;const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
+function mRemove(k){const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
 /* Retirer : seulement ici, ou ici et toutes les semaines / périodes qui suivent (comme sur Doctolib) */
 async function removeAsk(k,ent,doThis){const w=S.week;const id=ent.replace(/\?$/,'');const same=e=>e.replace(/\?$/,'')===id;
   if(w==='type'){doThis();return}
@@ -2429,7 +2430,7 @@ M.addEventListener('click',async e=>{
       if(pal){const ent=pal.dataset.pal;S.sel=(S.sel&&!S.sel.from&&S.sel.entry===ent)?null:{entry:ent};render();return}
       const chip=t.closest('[data-chip]');const cell=t.closest('td.cell');
       if(chip&&!(S.sel&&S.sel.from&&S.sel.from!==chip.dataset.k)&&!(S.sel&&!S.sel.from)){
-        const k=chip.dataset.k,idx=+chip.dataset.chip;const ent=(cellsFor(S.week)[k]||[])[idx];if(typeLocked(ent))return;
+        const k=chip.dataset.k,idx=+chip.dataset.chip;const ent=(cellsFor(S.week)[k]||[])[idx];if(isTypeLocked(ent)){S.sel=(S.sel&&S.sel.from===k&&S.sel.idx===idx)?null:{from:k,idx,entry:ent,locked:true};render();if(S.sel)toast('Croix × pour retirer '+pName(ent.replace(/\?$/,''))+' de cette salle. Pour la déplacer ou l\'ajouter : sa fiche Équipe.');return}
         if(S.sel&&S.sel.from===k&&S.sel.idx===idx)S.sel=null;else S.sel={from:k,idx,entry:ent};render();return}
       if(cell&&S.sel){placeInto(cell.dataset.k,e.altKey?true:undefined);return}
     }
