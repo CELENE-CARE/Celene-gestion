@@ -89,7 +89,8 @@ function tt_sync_batch(string $uid, bool $restart): array {
   @set_time_limit(60);
   $first = $base . '/v1/job-applications?include=candidate,job,stage&page%5Bsize%5D=30&sort=-created-at';
   $run = json_decode((string)secret_get('tt_run'), true) ?: [];
-  if ($restart || empty($run['next'])) $run = ['next' => $first, 'candidatures' => 0, 'nouveaux' => 0, 'misAJour' => 0, 'etapesChangees' => 0, 'lots' => 0];
+  if ($restart || empty($run['next'])) $run = ['phase' => 'apps', 'next' => $first, 'candidatures' => 0, 'nouveaux' => 0, 'misAJour' => 0, 'etapesChangees' => 0, 'commentaires' => 0, 'lots' => 0];
+  if (($run['phase'] ?? 'apps') === 'notes') return tt_notes_batch($run, $key, $uid);
   $url = $run['next']; $since = tt_since();
   $apps = []; $inc = []; $pages = 0;
   while ($url && $pages < TT_PAGES_PER_CALL) {
@@ -140,7 +141,7 @@ function tt_sync_batch(string $uid, bool $restart): array {
       $path = $byTt[$cid] ?? ($email !== '' && isset($byEmail[$email]) ? $byEmail[$email] : 'recrutement/tt-' . preg_replace('/[^A-Za-z0-9_-]/', '', $cid));
       $d = $existing[$path] ?? null; $isNew = $d === null; $d = $d ?? [];
       $fill = ['prenom' => trim((string)($c['first-name'] ?? '')), 'nom' => mb_strtoupper(trim((string)($c['last-name'] ?? ''))),
-        'email' => $email, 'telephone' => trim((string)($c['phone'] ?? '')), 'specialite' => $spe, 'type' => $type];
+        'email' => $email, 'tel' => trim((string)($c['phone'] ?? '')), 'specialite' => $spe, 'type' => $type];
       foreach ($fill as $k => $v) if ($v !== '' && empty($d[$k])) $d[$k] = $v;
       if ($isNew) {
         $d += ['source' => 'Teamtailor', 'sourceDetail' => $job ?: 'Teamtailor', 'dateContact' => substr((string)($a['attributes']['created-at'] ?? ''), 0, 10) ?: gmdate('Y-m-d'), 'creeLe' => $now];
@@ -162,9 +163,60 @@ function tt_sync_batch(string $uid, bool $restart): array {
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
   $run['candidatures'] += count($apps); $run['nouveaux'] += $new; $run['misAJour'] += $upd; $run['etapesChangees'] += $moved; $run['lots']++;
   $run['next'] = $url ?: '';
-  $done = !$url;
+  if (!$url) { $run['phase'] = 'notes'; $run['next'] = $base . '/v1/notes?include=user&page%5Bsize%5D=30&sort=-created-at'; secret_set('tt_run', json_encode($run));
+    return ['ok' => true, 'candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'done' => false, 'etape' => 'commentaires']; }
+  $done = false;
   secret_set('tt_run', json_encode($run));
   $res = ['candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'done' => $done];
+  if ($done) secret_set('tt_info', json_encode(['at' => $now, 'res' => $res + ['personnes' => $run['nouveaux'] + $run['misAJour']]]));
+  return ['ok' => true] + $res;
+}
+
+/* Deuxième temps : les commentaires (notes) Teamtailor, rangés sur la fiche dans ttNotes, sans toucher aux commentaires écrits dans Celene */
+function tt_notes_batch(array $run, string $key, string $uid): array {
+  $since = tt_since(); $url = $run['next']; $pages = 0; $notes = []; $users = [];
+  while ($url && $pages < TT_PAGES_PER_CALL) {
+    $r = tt_get($url, $key);
+    if (!$r['ok']) { if ($r['code'] === 403 || $r['code'] === 404) { $url = null; break; } if ($pages === 0) return ['ok' => false, 'msg' => 'Commentaires : ' . $r['msg']]; break; }
+    foreach ((array)($r['json']['included'] ?? []) as $x) if (($x['type'] ?? '') === 'users') $users[(string)$x['id']] = (string)($x['attributes']['name'] ?? '');
+    $old = false;
+    foreach ((array)($r['json']['data'] ?? []) as $n) {
+      $at = (string)($n['attributes']['created-at'] ?? '');
+      if (substr($at, 0, 10) < $since) { $old = true; continue; }
+      $cid = (string)($n['relationships']['candidate']['data']['id'] ?? ''); if ($cid === '') continue;
+      $txt = trim(strip_tags((string)($n['attributes']['note'] ?? $n['attributes']['body'] ?? $n['attributes']['text'] ?? '')));
+      if ($txt === '') continue;
+      $uidN = (string)($n['relationships']['user']['data']['id'] ?? '');
+      $notes[$cid][] = ['id' => (string)$n['id'], 'date' => substr($at, 0, 10), 'texte' => mb_substr($txt, 0, 4000), 'par' => $uidN];
+    }
+    $url = $old ? null : ($r['json']['links']['next'] ?? null); $pages++;
+    if ($url) usleep(250000);
+  }
+  $pdo = db(); $D = t('docs'); $added = 0;
+  if ($notes) {
+    $byTt = [];
+    $st = $pdo->prepare("SELECT path, data FROM $D WHERE parent = 'recrutement'"); $st->execute();
+    foreach ($st as $row) { $d = json_decode($row['data'], true) ?: []; if (!empty($d['ttId'])) $byTt[(string)$d['ttId']] = [$row['path'], $d]; }
+    $up = $pdo->prepare("UPDATE $D SET data = ?, maj = NOW() WHERE path = ?");
+    $pdo->beginTransaction();
+    try {
+      foreach ($notes as $cid => $list) {
+        if (!isset($byTt[$cid])) continue;
+        [$path, $d] = $byTt[$cid];
+        $cur = []; foreach ((array)($d['ttNotes'] ?? []) as $x) $cur[(string)$x['id']] = $x;
+        foreach ($list as $x) { if (!isset($cur[$x['id']])) $added++; $x['par'] = $users[$x['par']] ?? ''; $cur[$x['id']] = $x; }
+        $all = array_values($cur); usort($all, fn($a, $b) => strcmp($b['date'], $a['date']));
+        $d['ttNotes'] = array_slice($all, 0, 60);
+        $up->execute([json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $path]);
+      }
+      $pdo->exec("UPDATE " . t('meta') . " SET v = v + 1 WHERE k = 'rev'");
+      $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+  }
+  $run['commentaires'] = ($run['commentaires'] ?? 0) + $added; $run['next'] = $url ?: ''; $run['lots']++;
+  $done = !$url; $now = gmdate('Y-m-d\TH:i:s\Z');
+  secret_set('tt_run', json_encode($run));
+  $res = ['candidatures' => $run['candidatures'], 'nouveaux' => $run['nouveaux'], 'misAJour' => $run['misAJour'], 'etapesChangees' => $run['etapesChangees'], 'commentaires' => $run['commentaires'], 'done' => $done, 'etape' => 'commentaires'];
   if ($done) secret_set('tt_info', json_encode(['at' => $now, 'res' => $res + ['personnes' => $run['nouveaux'] + $run['misAJour']]]));
   return ['ok' => true] + $res;
 }
