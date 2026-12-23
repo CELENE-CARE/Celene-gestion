@@ -597,7 +597,7 @@ const S={
   db:null,user:null,mcp:null,uid:null,me:null,isOwner:false,canAdmin:false,canWrite:null,
   config:null,equipe:{},planning:{},recrutement:{},candidatures:{},modeles:{},envois:[],roles:{},inscrits:{},finance:null,
   ready:{},errors:{},view:'planning',
-  week:'type',sel:null,pv:{mode:'salle',salle:'',membre:''},msel:null,bi:{mode:'mois',mois:''},depenses:{},locaux:{},ctf:{q:'',st:'',spe:'',env:'',sig:'',onb:'',mail:'',sort:'nom',dir:1},copyMode:false,highlight:'',drag:null,moi:'',
+  week:'type',sel:null,pv:{mode:'global',salle:'',membre:''},msel:null,bi:{mode:'mois',mois:''},depenses:{},locaux:{},ctf:{q:'',st:'',spe:'',env:'',sig:'',onb:'',mail:'',sort:'nom',dir:1},copyMode:false,highlight:'',drag:null,moi:'',
   rec:{tab:'candidats',view:'prof',q:'',spe:'',type:'',src:'',sort:'nom',dir:1,showClosed:false},
   eq:{q:'',cat:'',st:'actifs'},contacts:{},bc:{q:'',dom:'',st:''},
   ct:{modele:'',dest:[],pickQ:'',date_debut:'',lien_contrat:'',signataire:'L\'équipe Celene',file:null,markSent:true,prev:0,busy:false},
@@ -808,7 +808,7 @@ function habCell(hab,d,s,P,hits){if(!hab)return'';const o=hab.reg[d.id+'_'+s.id]
   return`${hits.length?'':`<span class="chip c-${P.categorie||'autre'}" title="Présente ${o.n} semaine${o.n>1?'s':''} sur ${hab.nb} sur ce créneau"><i></i>Présente</span>`}<div class="muted" style="font-size:11px;line-height:1.3;margin-top:2px">(${esc(roomsJoin(ids))})</div>`}
 function habResume(hab){const C=cfg();const parts=C.jours.map(d=>{const cs=C.creneaux.filter(s=>hab.reg[d.id+'_'+s.id]);if(!cs.length)return'';return d.label.toLowerCase()+(cs.length===C.creneaux.length?'':' '+cs.map(s=>s.label.toLowerCase()).join(', '))}).filter(Boolean);
   return parts.length?`présente habituellement le ${parts.join(', le ')} <span class="muted">(d'après les ${hab.nb} semaines autour d'aujourd'hui, quelle que soit la salle)</span>`:`pas de jour régulier sur les ${hab.nb} dernières semaines`}
-function pvModes(team){return [['salle','Par salle'],['global','Toutes les salles'],['membre','Par personne']].concat(team?[]:[['agenda','Présences du mois'],['libres','Créneaux libres'],['secr','Secrétariat']])}
+function pvModes(team){return [['global','Planning de la semaine'],['salle','Une salle'],['membre','Par personne']].concat(team?[]:[['agenda','Présences du mois'],['libres','Créneaux libres'],['secr','Secrétariat']])}
 function vPlanning(){
   if(!isTeamR()&&['agenda','secr'].includes(S.pv.mode)){ensureTeam();if(typeof ensureRemp==='function')ensureRemp();
     const sw=`<div class="toolbar"><div class="seg">${pvModes(false).map(([k,l])=>`<button class="${S.pv.mode===k?'on':''}" data-pvmode="${k}">${l}</button>`).join('')}</div></div>`;
