@@ -853,7 +853,7 @@ function vPlanning(){
       <tbody>${C.creneaux.map(s=>`<tr><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${R.map((r,j)=>cellTd(d,s,r,j===R.length-1?'last':'')).join('')}</tr>`).join('')}</tbody></table></div></div>`}).join('')}</div>`;
   }
   // (ancienne grille salles en lignes remplacée ci-dessous)
-  g+=`<div class="legend"><span><i style="background:var(--peach)"></i>Médical</span><span><i style="background:var(--mist)"></i>Paramédical</span><span><i style="background:var(--stone)"></i>Accueil</span><span><i style="background:#fff;border:1px dashed var(--muted)"></i>À confirmer</span>${team?'':'<span><i style="background:#fff;box-shadow:inset 0 0 0 1.5px var(--danger)"></i>Double réservation</span>'}</div>`;
+  g+=`<div class="legend">${acc?'<span><i style="background:var(--stone)"></i>Secrétariat / accueil</span>':'<span><i style="background:var(--peach)"></i>Médical (en premier)</span><span><i style="background:var(--mist)"></i>Paramédical</span>'}<span><i style="background:#fff;border:1px dashed var(--muted)"></i>À confirmer</span>${team?'':'<span><i style="background:#fff;box-shadow:inset 0 0 0 1.5px var(--danger)"></i>Double réservation</span>'}</div>`;
   // vues alternatives
   const pv=S.pv;const eqAll=Object.values(S.equipe).filter(p=>isActif(p)&&p.categorie!=='accueil').sort((a,b)=>(a.prenom||'').localeCompare(b.prenom||''));
   if(!pv.salle||!C.salles.find(r=>r.id===pv.salle))pv.salle=(C.salles.find(r=>r.type!=='accueil')||C.salles[0]).id;
@@ -3091,13 +3091,13 @@ const pname=id=>{const p=S.equipe[id];return p?([p.prenom,p.nom].filter(Boolean)
 const activeMembers=()=>Object.values(S.equipe).filter(p=>isActif(p)).sort(byNom);
 const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
 function tmTabs(){const r=role();if(isTeamR())return[['annuaire','Membres'],['absences','Mes absences'],['entretien','Mon entretien']];
-  const t=[['annuaire','Membres'],['absences','Absences & congés'],['agenda','Agenda des présences']];if(r==='cofondatrice')t.push(['entretiens','Entretiens <small class="muted" style="font-weight:400">· à venir</small>'],['paie','Fiches de paie <small class="muted" style="font-weight:400">· en attente</small>']);return t}
+  const t=[['annuaire','Membres'],['absences','Absences & congés'],['agenda','Agenda des présences'],['secretariat','Secrétariat']];if(r==='cofondatrice')t.push(['entretiens','Entretiens <small class="muted" style="font-weight:400">· à venir</small>'],['paie','Fiches de paie <small class="muted" style="font-weight:400">· en attente</small>']);return t}
 function vEquipe(){
   ensureTeam();const tabs=tmTabs();if(!tabs.find(x=>x[0]===S.tm.tab))S.tm.tab='annuaire';
   const n=0;
   const bar=`<div class="tabs">${tabs.map(([k,l])=>`<button class="${S.tm.tab===k?'on':''}" data-tmtab="${k}">${l}${k==='absences'&&n?`<span class="count">${n}</span>`:''}</button>`).join('')}</div>`;
   if(S.tm.tab==='annuaire')return vEquipeAnnuaire(bar);
-  return({absences:vAbsences,agenda:vAgenda,entretiens:vEntretiens,entretien:vMonEntretien,paie:vPaie}[S.tm.tab])(bar);
+  return({absences:vAbsences,agenda:vAgenda,secretariat:b=>vAgenda(b,'acc'),entretiens:vEntretiens,entretien:vMonEntretien,paie:vPaie}[S.tm.tab])(bar);
 }
 function teamHead(){return isTeamR()?pageHead('Équipe','Les professionnel·les du centre Celene, vos absences et votre entretien'):pageHead('Équipe','Annuaire, absences, présences et entretiens de l\'équipe')}
 function presOf(p){if(!p)return{};if(p.presence)return p.presence;const o={};(p.joursContrat||[]).forEach(j=>o[j]='j');return o}
@@ -3171,19 +3171,19 @@ function presence(d){
     pres.sort((x,y)=>norm(person(x).label).localeCompare(norm(person(y).label)));out[s.id]={pres,abs,rp}});
   return out;
 }
-function vAgenda(bar){
+function vAgenda(bar,mode){const acc=mode==='acc';const ord={medical:0,paramedical:1};const keep=id=>{const c=person(id).cat;return acc?c==='accueil':c!=='accueil'};const srt=(a,b)=>(ord[person(a).cat]??2)-(ord[person(b).cat]??2);
   const head=teamHead()+bar;
   if(notReady(['config','equipe','ptype','abs','rempl']))return head+'<div class="skel">Chargement…</div>';
   const C=cfg();const m=S.tm.mois;const first=m+'-01';const days=[];let d=first;while(d.slice(0,7)===m){days.push(d);d=addDays(d,1)}
   let w=mondayOf(first+'T12:00:00');const last=days[days.length-1];const fresh=[];while(w<=last){if(!(w in S.planning)&&!S.tm.wget[w]){const p=loadWeek(w);if(p)fresh.push(p)}w=addDays(w,7)}
-  if(fresh.length)Promise.all(fresh).then(()=>{if(curView()==='equipe'&&S.tm.tab==='agenda')scheduleRender()});
+  if(fresh.length)Promise.all(fresh).then(()=>{if(curView()==='equipe'&&['agenda','secretariat'].includes(S.tm.tab))scheduleRender()});
   const t=today();const lbl=new Date(first+'T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
   const chipP=e=>{const p=person(e);return`<span class="chip c-${p.cat}" title="${esc(p.full||p.label)}${p.metier?' · '+esc(p.metier):''}"><i></i>${esc(p.label)}</span>`};
   const chipA=({id,a})=>{const p=person(id);return`<span class="chip off c-${p.cat}" title="${esc(a.motif||'Absence')}">${esc(p.label)}</span>${a.remplacant?`<span class="chip c-libre" title="Remplaçant·e">→ ${esc(a.remplacant)}</span>`:''}`};
   const chipR=n=>`<span class="chip c-libre" title="Remplacement pris sur la plateforme">→ ${esc(n)}</span>`;
   const weeks=[];days.forEach(d=>{const P=presence(d);if(!P)return;const wk=mondayOf(d+'T12:00:00');let g=weeks[weeks.length-1];if(!g||g.wk!==wk){g={wk,days:[]};weeks.push(g)}g.days.push([d,P])});
   const dLbl=d=>{const s=frD(d,{weekday:'long',day:'numeric'});return d.slice(8)==='01'?s+'er':s};
-  const cell=x=>(x.pres.map(chipP).join('')+x.abs.map(chipA).join('')+x.rp.map(chipR).join(''))||'<span class="muted">—</span>';
+  const cell=x=>(x.pres.filter(keep).sort(srt).map(chipP).join('')+x.abs.filter(o=>keep(o.id)).sort((a,b)=>srt(a.id,b.id)).map(chipA).join('')+(acc?'':x.rp.map(chipR).join('')))||'<span class="muted">—</span>';
   const grids=weeks.map((g,i)=>`<div class="agw-wk">Semaine ${i+1} · du ${frD(g.days[0][0],{day:'numeric',month:'long'})} au ${frD(g.days[g.days.length-1][0],{day:'numeric',month:'long'})}</div><div class="tablewrap agw" style="max-height:none;margin-bottom:22px"><table class="data"><thead><tr><th class="agc"></th>${g.days.map(([d])=>`<th class="${d===t?'today':''}">${esc(dLbl(d))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(s=>`<tr><th class="agc" scope="row">${esc(s.label)}${s.horaire?`<span class="muted">${esc(s.horaire)}</span>`:''}</th>${g.days.map(([d,P])=>`<td class="${d===t?'today':''}">${cell(P[s.id])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
   const tb=`<div class="toolbar"><div class="weeknav"><button class="btn sm" data-tm="ag-prev" aria-label="Mois précédent">‹</button><b style="min-width:150px;text-align:center;text-transform:capitalize">${esc(lbl)}</b><button class="btn sm" data-tm="ag-next" aria-label="Mois suivant">›</button><button class="btn sm ghost" data-tm="ag-now">Ce mois-ci</button></div><span class="grow"></span><button class="btn" data-tm="ag-copy">Copier l'année ${m.slice(0,4)} (Excel)</button></div>`;
   return head+dbBanner()+tb+grids+`
