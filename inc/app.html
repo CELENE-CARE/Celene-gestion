@@ -1098,10 +1098,10 @@ function vRempl(){
   const dec=A.filter(a=>isMedTit(a.membre)&&a.remplOk===undefined);
   const decB=admin&&dec.length?`<div class="note" style="margin-bottom:16px"><b>${dec.length} absence${dec.length>1?'s':''} de médecin à décider</b> : ouvrez-les au remplacement (ou non) dans le tableau ci-dessous. La titulaire ne voit pas cette étape.</div>`:'';
   const note=`<p class="muted" style="font-size:12.5px;line-height:1.6;margin-top:16px">Seules les salles médicales sont concernées. <b>Ponctuel</b> : une absence déclarée dans Équipe, ouverte au remplacement par l'assistante ou une cofondatrice. <b>Régulier</b> : un créneau où une remplaçante vient régulièrement au nom de la titulaire, avec son accord, y compris quand elle n'est pas là d'habitude (fiche Équipe › Remplacement régulier, ou créneaux importés du fichier des remplacements). Une remplaçante qui clique « Je prends » est validée directement (confirmation par e-mail : en cours).</p>`;
-  const tab=S.rpTab==='vac'?'vac':'abs';
+  const tab=S.rpTab==='abs'?'abs':'vac';
   const ouv=[];Object.values(S.equipe||{}).forEach(p=>(p.remplOuv||[]).forEach(o=>ouv.push({p,o})));
   const ouvT=`<details class="card" style="padding:12px 16px;margin-bottom:16px"${ouv.length?'':' open'}><summary style="cursor:pointer;font-weight:600">Remplacements réguliers en place (${ouv.length})</summary><p class="muted" style="font-size:12.5px;margin:8px 0 10px">Créneaux où une remplaçante vient régulièrement au nom d'une titulaire, avec son accord. Ils s'ajoutent ou se retirent dans sa fiche Équipe (partie « Remplacement régulier »).</p>${ouv.length?`<div class="tablewrap" style="max-height:none"><table class="data"><thead><tr><th>Titulaire</th><th>Créneaux ouverts</th><th></th></tr></thead><tbody>${ouv.map(x=>`<tr><td><b>${esc(pName(x.p.id))}</b></td><td>${esc(affLabel(x.o))}</td><td><button class="btn sm ghost" data-act="rp-fiche" data-id="${x.p.id}">Ouvrir la fiche</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">Aucun remplacement régulier pour l\'instant.</div>'}</details>`;
-  const tabs=`<div class="toolbar"><div class="seg">${[['abs','Absences'+(dec.length?' ('+dec.length+' à décider)':'')],['vac','Remplacements ('+libres.length+' à pourvoir)']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="rp-tab" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+  const tabs=`<div class="toolbar"><div class="seg">${[['vac','Remplacements ('+libres.length+' à pourvoir)'],['abs','Absences'+(dec.length?' ('+dec.length+' à décider)':'')]].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="rp-tab" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
   const absNote=`<p class="muted" style="font-size:12.5px;margin:0 0 12px">Toutes les absences et congés sont ici. Les praticiennes peuvent aussi déclarer les leurs depuis leur accès. Pour une médecin, on décide ensuite de l'ouvrir ou non au remplacement. Cliquez sur un nom pour modifier l'absence.</p>`;
   const stSeg=`<div class="toolbar" style="margin-bottom:6px"><div class="seg">${[['','Tous'],['libre','À pourvoir ('+libres.length+')'],['pris','Pourvus ('+pris.length+')']].map(([k,l])=>`<button class="${(F.st||'')===k?'on':''}" data-act="rpf-st" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
   const body=tab==='abs'?decB+absNote+absT:ouvT+`<div class="section"><h2>Remplacements <small>${RP_WEEKS} prochaines semaines</small></h2></div>`+stSeg+fbar+(slots.length?byWeek(slots):`<div class="empty"><b>${F.salle||F.prof||F.st?'Aucune vacation pour ces filtres':'Rien à remplacer sur les prochaines semaines'}</b></div>`);
@@ -2582,7 +2582,7 @@ M.addEventListener('click',async e=>{
       case'bc-cats':openBcCats();break;
       case'bc-clear':Object.assign(S.bc,{q:'',dom:'',st:''});render();break;
       case'go-comm':go('communication');break;
-      case'abs-new':openAbs(false);break;
+      case'abs-new':S.rpTab='abs';openAbs(false);break;
       case'rpf-reset':S.rpf={salle:'',prof:'',st:'',ty:''};render();break;
       case'nt-read':notifRead([id]);break;
       case'nt-all':notifRead(notifUnread().map(n=>n.id));break;
