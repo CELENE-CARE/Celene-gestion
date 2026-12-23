@@ -36,6 +36,11 @@ const RULES = [
      chaque soignante écrit sa propre inscription (identifiant <staff>__<son compte>). */
   'staff'        => ['read' => 'view',     'write' => 'interact'],
   'staffinscr'   => ['read' => 'view',     'write' => 'interact'],
+  /* Messages affichés sur les tableaux de bord : écrits par les co-fondatrices ; chacune note elle-même « lu » (tbmsglus/<son compte>). */
+  'tbmsg'        => ['read' => 'view',     'write' => 'admin'],
+  'tbmsglus'     => ['read' => 'view',     'write' => 'admin', 'self' => 'view'],
+  'formations'   => ['read' => 'view',     'write' => 'admin'],
+  'evenements'   => ['read' => 'view',     'write' => 'admin'],
 ];
 
 /* Données propres à chaque centre : rangées sous c/<centre>/… dans la base.

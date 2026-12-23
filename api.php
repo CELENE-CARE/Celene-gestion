@@ -207,11 +207,19 @@ function may_write(array $seg): bool {
   if ($seg[0] === 'staff' || $seg[0] === 'staffinscr') {
     if ($LVL < LEVELS['view'] || count($seg) !== 2) return false;
     if ($seg[0] === 'staff' && $seg[1] === '_reglages') return $LVL >= LEVELS['admin'];
-    if ($LVL >= LEVELS['interact'] || staff_organiser($full)) return true;
+    if ($LVL >= LEVELS['interact'] || staff_organiser($full) || ($seg[0] === 'staff' && is_infirmiere())) return true;
     if ($seg[0] === 'staffinscr') { $p = explode('__', $seg[1]); return count($p) === 2 && $p[1] === $UID; }
     return false;
   }
   return $LVL >= LEVELS[$r['write']];
+}
+/* Infirmière coordinatrice : rôle donné dans Accès (roles/<compte>) ; elle rédige les comptes rendus de staff */
+function is_infirmiere(): bool {
+  global $UID;
+  $st = db()->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?');
+  $st->execute(['roles/' . $UID]);
+  $d = json_decode((string)$st->fetchColumn(), true);
+  return is_array($d) && ($d['role'] ?? '') === 'infirmiere';
 }
 /* Organisatrices des staffs : comptes désignés dans les réglages du centre */
 function staff_organiser(array $full): bool {
