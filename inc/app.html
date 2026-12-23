@@ -689,6 +689,7 @@ async function boot(){
   subCol('candidatures',db.collection('candidatures'),s=>{S.candidatures=docsToMap(s)});
   subCol('modeles',db.collection('modeles'),s=>{S.modeles=docsToMap(s)});
   subCol('envois',db.collection('envois').orderBy('date','desc').limit(200),s=>{S.envois=s.docs.map(d=>Object.assign({id:d.id},d.data()))});
+  if(!S._wkInit){S._wkInit=1;if(S.week==='type')S.week=mondayOf(new Date())}
   subWeek();
   const cw=mondayOf(new Date()),nw=addDays(cw,7);subCol('pcur',db.doc('planning/'+cw),s=>{S.planning[cw]=s.exists?s.data():null});subCol('pnext',db.doc('planning/'+nw),s=>{S.planning[nw]=s.exists?s.data():null});
   // enregistrement de la présence (pour l'écran Accès)
