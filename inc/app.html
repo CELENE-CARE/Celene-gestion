@@ -3092,7 +3092,11 @@ const CM_DOS=[{id:'insta',nom:'Instagram'},{id:'linkedin',nom:'LinkedIn'}];
 const CM_BASES=['ns:2764152//Comm CELENE','/Bertrand B/Comm CELENE','/Comm CELENE'];
 const CM_JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 const CM_ICO={img:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>',vid:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="m10 9 5 3-5 3z"/></svg>',txt:'<svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9"/></svg>',plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'};
-const CM_PIL=[{id:'sante',l:'Santé'},{id:'ecoute',l:'Écoute et reconnaissance'},{id:'approche',l:'Approche Celene'},{id:'humain',l:'Humain (équipe)'}];
+const CM_PIL=[{id:'sante',l:'Santé'},{id:'ecoute',l:'Écoute et reconnaissance'},{id:'approche',l:'Approche Celene'},{id:'humain',l:'Humain (équipe)'},{id:'lieu',l:'Lieu Celene'},{id:'studio',l:'Celene STUDIO'}];
+const CM_FMT={reel:'Réel',post:'Post',carrousel:'Carrousel'};
+/* Date utile : le jour choisi, sinon le milieu du mois prévu */
+const cmWhen=i=>cmVal(i,'date')||(cmVal(i,'mois')?cmVal(i,'mois')+'-15':'');
+const cmMoisL=m=>m?new Date(m+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}):'';
 const CM_PILM=Object.fromEntries(CM_PIL.map(p=>[p.id,p]));
 const CM_STAT={brouillon:{l:'Brouillon',b:''},valide:{l:'Brouillon validé',b:'slate'},a_publier:{l:'Prêt à publier',b:'sand'},publie:{l:'Publié',b:'sage'}};
 const CM_STEPS=[['brouillon','Brouillon'],['valide','Valider le brouillon'],['a_publier','Prêt à publier'],['publie','Publié']];
@@ -3188,7 +3192,7 @@ function cmCard(i,t,edit){const nom=cmVal(i,'nom')||i.nom,st=cmStat(i),pil=cmVal
   return`<div class="cm-card r-${i.res} st-${st}" ${edit?'draggable="true"':''} data-cmgo="${i.docId}" title="${esc(nom)} — cliquez pour voir le texte">${cmThumb(i.med)}<div class="cm-cb"><span class="cm-res"><i></i>${CM_RX[i.res].l}${i.video?' · Vidéo':''}</span><b>${esc(nom)}</b>${cmStBadge(st)}${CM_PILM[pil]?cmPilBadge(pil):''}${(cmVal(i,'texte')||'').trim()?'':'<span class="badge red">Sans texte</span>'}</div></div>`}
 function cmAgenda(items,edit,t){
   const C=S.cm;const seg=`<div class="seg">${[['mois','Mois'],['semaine','Semaine']].map(([k,l])=>`<button class="${C.agv===k?'on':''}" data-cmagv="${k}">${l}</button>`).join('')}</div>`;
-  const nd=items.filter(i=>!cmVal(i,'date'));
+  const nd=items.filter(i=>!cmVal(i,'date')&&!cmVal(i,'mois'));
   const pool=`<div class="section"><h2>Sans date <small>${nd.length} publication${nd.length>1?'s':''}${edit&&nd.length?' · glissez-en une sur un jour pour fixer sa date':''}</small></h2>${nd.length?`<div class="cm-pool" data-cmday="">${nd.map(i=>cmCard(i,t,edit)).join('')}</div>`:'<div class="muted">Tout est daté.</div>'}</div>`;
   if(C.agv==='semaine'){
     const L=C.lundi||mondayOf(new Date());
@@ -3205,18 +3209,21 @@ function cmAgenda(items,edit,t){
     const list=items.filter(i=>cmVal(i,'date')===d).sort((a,b)=>a.res.localeCompare(b.res));const out=d.slice(0,7)!==C.mois;
     h+=`<div class="cm-md ${out?'out':''} ${d===t?'today':''}" data-cmday="${d}"><span class="n">${+d.slice(8)}</span>${list.map(i=>{const st=cmStat(i);const nom=cmVal(i,'nom')||i.nom;return`<button class="cm-ev st-${st}" data-cmgo="${i.docId}" ${edit?'draggable="true"':''} title="${esc(CM_RX[i.res].l+' · '+CM_STAT[st].l+' · '+nom)}"><b class="net ${i.res}">${i.res==='linkedin'?'in':'IG'}</b><span>${esc(nom)}</span></button>`}).join('')}</div>`;
   }
-  return h+'</div></div>'+pool;
+  const pm=items.filter(i=>!cmVal(i,'date')&&cmVal(i,'mois')===C.mois);
+  const pmB=`<div class="section"><h2>Prévues en ${esc(label)}, jour à choisir <small>${pm.length} publication${pm.length>1?'s':''}${edit&&pm.length?' · glissez-en une sur un jour pour fixer sa date':''}</small></h2>${pm.length?`<div class="cm-pool" data-cmday="">${pm.map(i=>cmCard(i,t,edit)).join('')}</div>`:'<div class="muted">Rien de prévu sans date ce mois-ci.</div>'}</div>`;
+  return h+'</div></div>'+pmB+pool;
 }
 
 /* ---------- Instagram / LinkedIn ---------- */
 function cmReseau(items,edit,t){
   const C=S.cm,res=C.tab;const R=CM_RX[res];
   let l=items.filter(i=>i.res===res);const tot=l.length;
-  if(C.fst)l=l.filter(i=>cmStat(i)===C.fst);
+  if(C.fst==='non')l=l.filter(i=>cmStat(i)!=='publie');else if(C.fst)l=l.filter(i=>cmStat(i)===C.fst);
+  if(C.ffmt==='reel')l=l.filter(i=>cmVal(i,'format')==='reel');else if(C.ffmt==='post')l=l.filter(i=>cmVal(i,'format')!=='reel');
   if(C.fpil)l=l.filter(i=>C.fpil==='none'?!CM_PILM[cmVal(i,'pilier')]:cmVal(i,'pilier')===C.fpil);
   const ord={brouillon:0,valide:1,a_publier:2,publie:3};
-  l.sort((a,b)=>ord[cmStat(a)]-ord[cmStat(b)]||(cmStat(a)==='publie'?String(cmVal(b,'date')).localeCompare(String(cmVal(a,'date'))):String(cmVal(a,'date')||'9').localeCompare(String(cmVal(b,'date')||'9'))));
-  const bar=`<div class="toolbar"><div class="seg">${[['','Toutes'],['brouillon','Brouillons'],['valide','Validées'],['a_publier','Prêtes à publier'],['publie','Publiées']].map(([k,lb])=>`<button class="${C.fst===k?'on':''}" data-cmfst="${k}">${lb}</button>`).join('')}</div><select class="in" data-cmfpil style="width:auto"><option value="">Tous les piliers</option>${CM_PIL.map(p=>`<option value="${p.id}" ${C.fpil===p.id?'selected':''}>${esc(p.l)}</option>`).join('')}<option value="none" ${C.fpil==='none'?'selected':''}>Sans pilier</option></select>${edit?`<button class="btn sm" data-cmnew="${res}" style="margin-left:auto">Nouvelle publication ${R.l}</button>`:''}</div>`;
+  l.sort((a,b)=>ord[cmStat(a)]-ord[cmStat(b)]||(cmStat(a)==='publie'?String(cmWhen(b)).localeCompare(String(cmWhen(a))):String(cmWhen(a)||'9').localeCompare(String(cmWhen(b)||'9'))));
+  const bar=`<div class="toolbar"><div class="seg">${[['','Toutes'],['non','Pas encore publiées'],['publie','Publiées'],['brouillon','Brouillons'],['a_publier','Prêtes à publier']].map(([k,lb])=>`<button class="${C.fst===k?'on':''}" data-cmfst="${k}">${lb}</button>`).join('')}</div><div class="seg">${[['','Tous formats'],['reel','Réels'],['post','Posts et carrousels']].map(([k,lb])=>`<button class="${(C.ffmt||'')===k?'on':''}" data-cmffmt="${k}">${lb}</button>`).join('')}</div><select class="in" data-cmfpil style="width:auto"><option value="">Tous les piliers</option>${CM_PIL.map(p=>`<option value="${p.id}" ${C.fpil===p.id?'selected':''}>${esc(p.l)}</option>`).join('')}<option value="none" ${C.fpil==='none'?'selected':''}>Sans pilier</option></select>${edit?`<button class="btn sm" data-cmnew="${res}" style="margin-left:auto">Nouvelle publication ${R.l}</button>`:''}</div>`;
   const drop=edit?`<div class="cm-drop" data-cmdrop="new" data-res="${res}"><b>Glissez ici une ou plusieurs photos ou vidéos</b><span>Chaque fichier crée une publication ${R.l} en brouillon · 20 Mo maximum par fichier</span><button class="btn sm" data-cmpick="${res}" ${C.up?'disabled':''}>Importer depuis l'ordinateur</button></div>`:'';
   const help=`<p class="muted" style="font-size:12.5px;margin:0 0 14px">Chaque publication a sa ligne, avec son visuel. Les modifications s'enregistrent toutes seules. Pour du gras, entourez le mot de **deux étoiles**. « Copier » met le texte au bon format ${res==='insta'?'(sauts de ligne conservés sur Instagram)':'pour LinkedIn'}.</p>`;
   if(!tot)return bar+drop+`<div class="empty"><b>Aucune publication ${R.l}</b>Importez un visuel ci-dessus, ou créez une publication à partir d'une idée.</div>`;
@@ -3235,7 +3242,7 @@ function cmRow(i,edit,t){
     <div class="cm-top"><input class="in cm-nom" value="${esc(nom)}" data-cmf="nom" data-doc="${docId}" data-keep="cm-${docId}-nom" aria-label="Nom de la publication" ${dis}>
       <input class="in" type="date" value="${esc(date)}" data-cmf="date" data-doc="${docId}" aria-label="Date de publication" ${dis}></div>
     <div>${cmSteps(docId,st,dis)}</div>
-    <div class="cm-meta">${cmPilSel(pil,`data-cmf="pilier" data-doc="${docId}" aria-label="Pilier" ${dis}`,'Choisir le pilier…')}<span class="badge ${res==='linkedin'?'slate':'sand'}">${R.l}${i.video?' · Vidéo':''}</span>${src}${i.fnom?`<span class="file" title="${esc(i.fnom)}">${esc(i.fnom)}</span>`:''}${med?`<a href="${esc(cmMedUrl(med))}" target="_blank" rel="noopener">Ouvrir le visuel</a>`:''}</div>
+    <div class="cm-meta">${cmPilSel(pil,`data-cmf="pilier" data-doc="${docId}" aria-label="Pilier" ${dis}`,'Choisir le pilier…')}<select class="in" style="width:auto" data-cmf="format" data-doc="${docId}" aria-label="Format" ${dis}><option value="">Format…</option>${Object.entries(CM_FMT).map(([k,l])=>`<option value="${k}" ${cmVal(i,'format')===k?'selected':''}>${l}</option>`).join('')}</select>${!date&&cmVal(i,'mois')?`<span class="badge">Prévu en ${esc(cmMoisL(cmVal(i,'mois')))}</span>`:''}<span class="badge ${res==='linkedin'?'slate':'sand'}">${R.l}${i.video?' · Vidéo':''}</span>${src}${i.fnom?`<span class="file" title="${esc(i.fnom)}">${esc(i.fnom)}</span>`:''}${med?`<a href="${esc(cmMedUrl(med))}" target="_blank" rel="noopener">Ouvrir le visuel</a>`:''}</div>
     <div class="cm-links">${link('canva',canva,'Canva')}${link('drive',drive,'Drive (vidéo)')}</div>
     <textarea class="in cm-txt" data-cmf="texte" data-doc="${docId}" data-keep="cm-${docId}-texte" placeholder="Texte de la publication, avec emojis et hashtags…" ${dis}>${esc(texte)}</textarea>
     <div class="cm-bar">${edit?`<button class="btn sm primary" data-cmsave="${docId}">Enregistrer</button><span class="cm-saved" id="sv-${docId}">${i.p.maj?'✓ Enregistré à '+new Date(i.p.maj).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''}</span>`:''}<button class="btn sm" data-cmcopy="${docId}" ${texte.trim()?'':'disabled'}>Copier pour ${R.l}</button>${edit?`<button class="btn sm" data-cmia="${docId}">${texte.trim()?'Améliorer le texte':'Proposer un texte'}</button>`:''}${edit?`<button class="btn sm ghost danger" data-cmdel="${docId}">Supprimer</button>`:''}<span class="cm-count ${n>R.max||tags>R.tags?'over':''}" id="cnt-${docId}">${n} / ${R.max} caractères · ${tags} hashtag${tags>1?'s':''}${res==='linkedin'?' (3 à 5 conseillés)':''}</span></div>
@@ -3244,7 +3251,7 @@ function cmRow(i,edit,t){
 
 /* ---------- Prévisionnel piliers × périodes ---------- */
 function cmPeriodes(an,mode){return mode==='trim'?[0,1,2,3].map(q=>({k:`${an}-T${q+1}`,l:`T${q+1} ${an}`,a:`${an}-${pad(q*3+1)}-01`,b:isoD(new Date(an,q*3+3,0,12))})):CM_MOIS.map((m,k)=>({k:`${an}-${pad(k+1)}`,l:m,a:`${an}-${pad(k+1)}-01`,b:isoD(new Date(an,k+1,0,12))}))}
-function cmCell(items,pil,P){const L=items.filter(i=>cmVal(i,'pilier')===pil&&(cmVal(i,'date')||'')>=P.a&&(cmVal(i,'date')||'')<=P.b);const pub=L.filter(i=>cmStat(i)==='publie').length;return{pub,prevu:L.length-pub}}
+function cmCell(items,pil,P){const L=items.filter(i=>cmVal(i,'pilier')===pil&&cmWhen(i)>=P.a&&cmWhen(i)<=P.b);const pub=L.filter(i=>cmStat(i)==='publie').length;return{pub,prevu:L.length-pub}}
 function cmPrev(items,edit,t){
   const C=S.cm;const P=cmPeriodes(C.pvAn,C.pv);const idees=cmIdees().filter(cmIdeeLibre);
   const cur=P.find(p=>t>=p.a&&t<=p.b);
@@ -3368,6 +3375,7 @@ M.addEventListener('click',async e=>{
   const w=t.closest('[data-cmwk]');if(w){const a=w.dataset.cmwk;C.lundi=a==='now'?mondayOf(new Date()):addDays(C.lundi||mondayOf(new Date()),a==='prev'?-7:7);render();return}
   const mo=t.closest('[data-cmmo]');if(mo){const a=mo.dataset.cmmo;if(a==='now')C.mois=today().slice(0,7);else{const [y,m]=C.mois.split('-').map(Number);const d=new Date(y,m-1+(a==='prev'?-1:1),15);C.mois=`${d.getFullYear()}-${pad(d.getMonth()+1)}`}render();return}
   const fs=t.closest('[data-cmfst]');if(fs){C.fst=fs.dataset.cmfst;render();return}
+  const ff=t.closest('[data-cmffmt]');if(ff){C.ffmt=ff.dataset.cmffmt;render();return}
   const pv=t.closest('[data-cmpv]');if(pv){C.pv=pv.dataset.cmpv;render();return}
   const pa=t.closest('[data-cmpva]');if(pa){const d=+pa.dataset.cmpva;C.pvAn=d?C.pvAn+d:+today().slice(0,4);render();return}
   const ipb=t.closest('[data-cmipb]');if(ipb){C.ipil=ipb.dataset.cmipb;render();return}
