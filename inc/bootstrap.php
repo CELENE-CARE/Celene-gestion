@@ -41,7 +41,7 @@ const RULES = [
 /* Données propres à chaque centre : rangées sous c/<centre>/… dans la base.
    Tout le reste (équipe, recrutement, communication, contacts, formation, événements, locaux…) est commun au réseau. */
 const PER_CENTRE = ['config', 'planning', 'absences', 'remplacements', 'notifs', 'frequentation',
-  'factu', 'releves', 'studio', 'depenses', 'finance', 'staff', 'staffinscr'];
+  'factu', 'releves', 'studio', 'depenses', 'finance', 'staff', 'staffinscr', 'rpoffres'];
 const SCHEMA_VERSION = 3;
 
 const CONFIG_FILE = __DIR__ . '/config.php';
