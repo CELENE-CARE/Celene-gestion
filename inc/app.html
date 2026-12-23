@@ -2150,9 +2150,9 @@ function openLoc(id){
 /* ========================= STAFFS ========================= */
 const ST_JOURS=[[1,'lundi'],[2,'mardi'],[3,'mercredi'],[4,'jeudi'],[5,'vendredi']];
 const ST_RANGS=[[1,'1er'],[2,'2e'],[3,'3e'],[4,'4e'],[-1,'dernier']];
-const ST_TYPES=['Cas clinique','Retour de formation ou de congrès','Point d\'organisation','Question / demande d\'avis','Autre'];
+const ST_TYPES=['Réussite thérapeutique','Sujet à aborder','Cas clinique (avis de l\'équipe)','Retour de formation ou de congrès','Autre'];
 const ST_CLOT=[[0,'Jusqu\'au jour du staff'],[1,'Jusqu\'à la veille'],[2,'Jusqu\'à 2 jours avant'],[7,'Jusqu\'à une semaine avant']];
-const ST_DEF={series:[{id:'jeu',jour:4,rang:1,heure:''},{id:'lun',jour:1,rang:3,heure:''}],organisatrices:[],orgNoms:'Valentine et Johanna',cloture:1,lieu:''};
+const ST_DEF={series:[{id:'jeu',jour:4,rang:1,heure:'14h30'},{id:'lun',jour:1,rang:3,heure:'14h30'}],organisatrices:[],orgNoms:'Valentine et Johanna',cloture:1,lieu:''};
 S.st={sub:false,sess:{},ins:{},reglages:null,past:false,orgPick:null};
 function ensureStaff(){if(S.st.sub||!S.db)return;S.st.sub=true;
   subCol('staff',S.db.collection('staff'),s=>{const m=docsToMap(s);S.st.reglages=m._reglages||null;delete m._reglages;S.st.sess=m});
@@ -2190,7 +2190,10 @@ function vStaff(){
   const nxt=up.find(x=>!x.annule);
   const clot=(ST_CLOT.find(x=>x[0]===+c.cloture)||ST_CLOT[1])[1].toLowerCase();
   const info=`<div class="st-info"><span><b>Rythme</b> ${esc(stRythme())}</span>${c.lieu?`<span><b>Lieu</b> ${esc(c.lieu)}</span>`:''}<span><b>Inscriptions</b> ouvertes ${esc(clot.replace(/^jusqu'/,"jusqu'"))}</span></div>`;
-  let h=head+dbBanner()+info;
+  const tabs=`<div class="toolbar"><div class="seg"><button class="${S.st.tab==='cr'?'':'on'}" data-st="tab" data-id="up">Prochains staffs</button><button class="${S.st.tab==='cr'?'on':''}" data-st="tab" data-id="cr">Comptes rendus</button></div></div>`;
+  if(S.st.tab==='cr'){const L=all.filter(x=>x.cr&&String(x.cr).trim()).slice().reverse();const q=norm(S.st.q||'');const F=L.filter(x=>!q||norm(x.cr+' '+stInsOf(x.id).map(i=>i.nom+' '+i.sujet).join(' ')).includes(q));
+    return head+dbBanner()+tabs+`<div class="toolbar"><input class="in" placeholder="Rechercher dans les comptes rendus…" data-stq="1" data-keep="stq" value="${esc(S.st.q||'')}" style="width:300px"><span class="grow"></span><span class="muted">${F.length} compte${F.length>1?'s':''} rendu${F.length>1?'s':''}</span></div>`+(F.length?F.map(x=>`<details class="card" style="padding:14px 18px;margin-bottom:10px"><summary style="cursor:pointer"><b>${esc(stWhen(x))}</b>${x.titre?` · ${esc(x.titre)}`:''} <span class="muted" style="font-size:12.5px">· ${stInsOf(x.id).length} intervention${stInsOf(x.id).length>1?'s':''}</span></summary>${stInsOf(x.id).length?`<ul style="margin:10px 0 0;padding-left:18px;font-size:13px">${stInsOf(x.id).map(i=>`<li><b>${esc(i.nom||'')}</b>${i.type?' · '+esc(i.type):''} — ${esc(i.sujet||'')}</li>`).join('')}</ul>`:''}<div style="white-space:pre-wrap;margin-top:10px;font-size:13.5px;line-height:1.6">${esc(x.cr)}</div>${org?`<div style="margin-top:10px"><button class="btn sm" data-st="sess" data-id="${esc(x.id)}">Modifier</button></div>`:''}</details>`).join(''):`<div class="empty"><b>Aucun compte rendu pour l'instant</b>Ils s'ajoutent dans chaque staff, avec « Modifier le staff » ou « Compte rendu ».</div>`)}
+  let h=head+dbBanner()+tabs+info;
   if(nxt)h+=`<div class="h2s">Prochain staff</div>`+stCard(nxt,true);
   const rest=up.filter(x=>x!==nxt);
   if(rest.length)h+=`<div class="h2s">Staffs à venir</div><div class="st-list">${rest.map(x=>stCard(x)).join('')}</div>`;
@@ -2227,8 +2230,8 @@ function stInsForm(x,i,forOther){
   drawer(i.id&&!forOther?'Modifier l\'inscription':'Inscription au staff',`<form class="form" data-id="${esc(i.id||'')}" data-sess="${esc(x.id)}">
     <p class="full muted" style="margin:0">Staff du ${esc(stWhen(x))}${x.heure?' à '+esc(x.heure):''}</p>
     ${forOther?`<label class="full">Soignante<input class="in" name="nom" list="st-noms" value="${esc(i.nom||'')}" required placeholder="Prénom et nom"><datalist id="st-noms">${stEqNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>`:''}
-    <label class="full">De quoi allez-vous parler ?<input class="in" name="sujet" value="${esc(i.sujet||'')}" required placeholder="ex. Patiente de 52 ans, bouffées de chaleur résistantes au traitement"></label>
-    <label>Type d'intervention<select class="in" name="type"><option value="">—</option>${ST_TYPES.map(o=>`<option ${i.type===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+    <label class="full">Votre sujet : une réussite thérapeutique ou un sujet à aborder<input class="in" name="sujet" value="${esc(i.sujet||'')}" required placeholder="ex. Patiente de 52 ans, bouffées de chaleur résistantes au traitement"></label>
+    <label>Type d'intervention<select class="in" name="type">${ST_TYPES.map((o,k)=>`<option ${(i.type?i.type===o:k===0)?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
     <label>Durée estimée<select class="in" name="duree"><option value="">—</option>${[5,10,15,20,30].map(m=>`<option value="${m}" ${+i.duree===m?'selected':''}>${m} min</option>`).join('')}</select></label>
     <label class="full">Précisions (facultatif)<textarea class="in" name="details" rows="4" placeholder="Ce que vous attendez de l'équipe, documents à prévoir…">${esc(i.details||'')}</textarea></label>
     <p class="full muted" style="font-size:12.5px;margin:0">Pas de nom de patiente : seulement l'âge et le contexte.</p>
@@ -2297,8 +2300,10 @@ async function stLayer(e){
     const doc={series,orgNoms:o.orgNoms,lieu:o.lieu,cloture:+o.cloture,organisatrices:S.st.orgPick.slice(),maj:new Date().toISOString()};
     S.st.reglages=doc;closeLayer();render();write('staff/_reglages',()=>S.db.doc('staff/_reglages').set(doc),'réglages des staffs');toast('Réglages enregistrés.');return}
 }
+document.getElementById('main').addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.stq){S.st.q=t.value;render()}});
 document.getElementById('main').addEventListener('click',async e=>{
   const b=e.target.closest('[data-st]');if(!b)return;const k=b.dataset.st,id=b.dataset.id;
+  if(k==='tab'){S.st.tab=id;render();return}
   if(k==='past'){S.st.past=!S.st.past;render();return}
   if(k==='plus'){S.st.plus=!S.st.plus;render();return}
   if(k==='cfg'){stCfgForm();return}
