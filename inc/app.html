@@ -1110,7 +1110,7 @@ function openRpDoc(){
 const pName=id=>{const p=S.equipe[id];return p?[p.prenom,p.nom].filter(Boolean).join(' '):'?'};
 function vRempl(){
   ensureRemp();const R=role();const isRp=R==='remplacante';const admin=canEditUI();const wr=canWriteData();
-  const head=pageHead(isRp?'Remplacements':'Absences & remplacements',isRp?'Les vacations disponibles au centre Celene : choisissez celles que vous prenez.':`Absences déclarées par les praticiennes et vacations à remplacer sur les ${RP_WEEKS} prochaines semaines`,(admin?'<button class="btn" data-act="rp-doc">Document récapitulatif</button><button class="btn primary" data-act="abs-new">+ Déclarer une absence</button>':''));
+  const head=pageHead(isRp?'Remplacements':'Absences & remplacements',isRp?'Les vacations disponibles au centre Celene : choisissez celles que vous prenez.':`Absences déclarées par les praticiennes et vacations à remplacer sur les ${RP_WEEKS} prochaines semaines`,(admin?'<button class="btn primary" data-act="abs-new">+ Déclarer une absence</button>':''));
   if(notReady(['config','equipe','ptype','abs','rempl']))return head+'<div class="skel">Chargement…</div>';
   const allSlots=rpSlots();const RM=S.rempl||{};const me=S.uid;
   const F=S.rpf=S.rpf||{salle:'',prof:'',st:'libre',ty:''};
