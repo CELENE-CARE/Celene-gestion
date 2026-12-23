@@ -2229,21 +2229,20 @@ function stPrev(x){return stSessions().filter(y=>y.date<x.date&&!y.annule&&y.cr)
 function stCrText(x,o){const L=[];const ins=stInsOf(x.id);
   L.push('Staff du '+stWhen(x)+(x.heure?' à '+x.heure:''));
   if(ins.length)L.push('Participantes inscrites : '+ins.map(i=>i.nom).join(', '));
-  if(o.suivi&&o.suivi.trim())L.push('','Suivi du staff précédent','- '+o.suivi.trim().replace(/\n+/g,'\n- '));
+  
   if(ins.length){L.push('','Interventions');ins.forEach(i=>{const it=(o.items||{})[i.id]||{};L.push('• '+(i.nom||'')+(i.type?' ('+i.type+')':'')+' : '+(i.sujet||''));if(it.retenir)L.push('  À retenir : '+it.retenir)})}
   if(o.divers&&o.divers.trim())L.push('','Divers','- '+o.divers.trim().replace(/\n+/g,'\n- '));
   return L.join('\n')}
 function stCrForm(x){const ins=stInsOf(x.id);const it=x.crItems||{};const prev=stPrev(x);
   drawer('Compte rendu du staff',`<form class="form" data-crs="${esc(x.id)}">
     <p class="full muted" style="margin:0">${esc(stWhen(x))}${x.heure?' · '+esc(x.heure):''}</p>
-    <div class="full note" style="font-size:12.5px">Aucun nom de patiente ni détail qui permette de la reconnaître : son dossier reste dans SEMBLE.</div>
-    <div class="full"><div class="flbl">1. Les patientes dont on va parler</div>${ins.length?`<ul style="margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6">${ins.map(i=>`<li><b>${esc(i.nom||'')}</b>${i.type?' · '+esc(i.type):''} — ${esc(i.sujet||'')}</li>`).join('')}</ul>`:'<p class="muted" style="margin:4px 0 0;font-size:13px">Personne n\u2019est inscrite.</p>'}</div>
-    <div class="full"><div class="flbl">2. Compte rendu de la dernière fois</div>${prev?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Staff du ${esc(frD(prev.date,{day:'numeric',month:'long'}))} — afficher pour le lire</summary><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.55;margin-top:6px;background:var(--cream);padding:10px 12px;border-radius:10px">${esc(prev.cr)}</div></details>`:'<p class="muted" style="margin:4px 0 0;font-size:13px">Pas de compte rendu précédent.</p>'}</div>
-    <label class="full">3. Suivi depuis la dernière fois <span class="muted" style="font-weight:400">(facultatif)</span><textarea class="in" name="suivi" rows="2" placeholder="ex. Orientation vers la diététicienne faite, bonne évolution">${esc(x.crSuivi||'')}</textarea></label>
-    <div class="full"><div class="flbl">4. Interventions</div></div>
-    ${ins.map(i=>`<div class="full" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px"><div style="font-size:13px;margin-bottom:6px"><b>${esc(i.nom||'')}</b> — ${esc(i.sujet||'')}</div>
-      <input class="in" name="r_${esc(i.id)}" value="${esc((it[i.id]||{}).retenir||'')}" placeholder="À retenir"></div>`).join('')}
-    <label class="full">5. Divers <span class="muted" style="font-weight:400">(facultatif)</span><textarea class="in" name="divers" rows="2">${esc(x.crDivers||'')}</textarea></label>
+    <div class="full"><div class="flbl">1. Compte rendu de la dernière fois</div>${prev?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Staff du ${esc(frD(prev.date,{day:'numeric',month:'long'}))} — afficher pour le lire</summary><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.55;margin-top:6px;background:var(--cream);padding:10px 12px;border-radius:10px">${esc(prev.cr)}</div></details>`:'<p class="muted" style="margin:4px 0 0;font-size:13px">Pas de compte rendu précédent.</p>'}</div>
+    <div class="full"><div class="flbl">2. Les patientes dont on va parler</div><p class="muted" style="margin:4px 0 0;font-size:13px">Cf. SEMBLE : les patientes sont taguées dans leur dossier. Rien n’est noté ici.</p></div>
+    <div class="full"><div class="flbl">3. Interventions</div>${ins.length?'':'<p class="muted" style="margin:4px 0 0;font-size:13px">Personne n’est inscrite.</p>'}</div>
+    ${ins.map(i=>`<div class="full" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px"><div style="font-size:13.5px;margin-bottom:6px"><b>${esc(i.nom||'')}</b> — ${esc(i.sujet||'')}${i.type?` <span class="badge">${esc(i.type)}</span>`:''}${i.duree?` <span class="muted" style="font-size:12px">${esc(i.duree)} min</span>`:''}</div>${i.details?`<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(i.details)}</div>`:''}
+      <input class="in" style="width:100%" name="r_${esc(i.id)}" value="${esc((it[i.id]||{}).retenir||'')}" placeholder="À retenir"></div>`).join('')}
+    <label class="full">4. Divers <span class="muted" style="font-weight:400">(facultatif)</span><textarea class="in" name="divers" rows="2">${esc(x.crDivers||'')}</textarea></label>
+    <p class="full muted" style="font-size:12px;margin:0">Aucun nom de patiente ni détail qui permette de la reconnaître.</p>
   </form>`,`<button class="btn" data-x>Annuler</button><button class="btn primary" data-stok="cr">Enregistrer le compte rendu</button>`);
   $('#layer').onclick=stLayer}
 function stSessById(id){return stSessions().find(x=>x.id===id)}
@@ -2303,7 +2302,7 @@ async function stLayer(e){
   const ok=t.closest('[data-stok]');if(!ok)return;const kind=ok.dataset.stok;const form=$('#layer form');if(!form)return;
   if(kind!=='sess-del'&&!form.reportValidity())return;const o=formData(form);
   if(kind==='cr'){const x=stSessById(form.dataset.crs);if(!x)return;const items={};stInsOf(x.id).forEach(i=>{const r=(o['r_'+i.id]||'').trim();if(r)items[i.id]={retenir:r}});
-    const cr=stCrText(x,{suivi:o.suivi,items,divers:o.divers});const doc=Object.assign({},S.st.sess[x.id]||{date:x.date,heure:x.heure||''},{crItems:items,crSuivi:o.suivi||'',crDivers:o.divers||'',cr,maj:new Date().toISOString()});delete doc.id;
+    const cr=stCrText(x,{items,divers:o.divers});const doc=Object.assign({},S.st.sess[x.id]||{date:x.date,heure:x.heure||''},{crItems:items,crDivers:o.divers||'',cr,maj:new Date().toISOString()});delete doc.id;
     S.st.sess[x.id]=Object.assign({id:x.id},doc);closeLayer();render();write('staff/'+x.id,()=>S.db.doc('staff/'+x.id).set(doc),'compte rendu');toast('Compte rendu enregistré et archivé.');return}
   if(kind==='ins'){
     const x=stSessById(form.dataset.sess);if(!x)return;let id=form.dataset.id;const forOther='nom' in o;
