@@ -528,6 +528,7 @@ const ICONS={
   acces:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>',
   contacts:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="15" height="18" rx="1.5"/><circle cx="11.5" cy="10" r="2.6"/><path d="M7.5 17c.6-2 2.2-3 4-3s3.4 1 4 3"/><path d="M19 7h2M19 12h2M19 17h2"/></svg>',
   rempl:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></svg>',
+  guide:'<svg viewBox="0 0 24 24"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.5 1.5 0 0 0-1.5-1.5H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.5 1.5 0 0 1 1.5-1.5H20z"/></svg>',
   formation:'<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>',
   evenements:'<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
   staff:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19c.7-3.2 2.9-5 5.5-5s4.8 1.8 5.5 5"/><path d="M14 14.6c.8-.4 1.6-.6 2.5-.6 2.3 0 4.2 1.6 4.8 4.5"/></svg>',
@@ -543,6 +544,7 @@ const VIEWS=[
   {id:'equipe',label:'Équipe',icon:'equipe'},
   {id:'recrutement',label:'Recrutement',icon:'recrutement'},
   {id:'formation',label:'Formation',icon:'formation'},
+  {id:'guide',label:'Mode d’emploi',icon:'guide'},
   {id:'evenements',label:'Événements',icon:'evenements'},
   {id:'contrats',label:'Contrats & e-mails',icon:'contrats'},
   {id:'redevances',label:'Redevances & locations',icon:'euro'},
@@ -554,10 +556,10 @@ const VIEWS=[
   {id:'acces',label:'Accès & paramètres',icon:'acces'},
 ];
 const ROLES={
-  cofondatrice:{label:'Co-fondatrice',views:['reseau','accueil','planning','remplacements','staff','equipe','recrutement','communication','contacts','formation','evenements','locaux','contrats','redevances','comptabilite','acces','point']},
-  assistante:{label:'Assistante',views:['accueil','planning','remplacements','staff','equipe','recrutement','contrats']},
-  equipe:{label:'Équipe soignante',views:['monespace','planning','staff','equipe']},
-  remplacante:{label:'Remplaçante',views:['remplacements','planning']},
+  cofondatrice:{label:'Co-fondatrice',views:['reseau','accueil','planning','remplacements','staff','equipe','recrutement','communication','contacts','formation','evenements','locaux','contrats','redevances','comptabilite','acces','point','guide']},
+  assistante:{label:'Assistante',views:['accueil','planning','remplacements','staff','equipe','recrutement','contrats','guide']},
+  equipe:{label:'Équipe soignante',views:['monespace','planning','staff','equipe','guide']},
+  remplacante:{label:'Remplaçante',views:['remplacements','planning','guide']},
   investisseur:{label:'Investisseur',views:['reseau','point','accueil','planning','remplacements','equipe','recrutement','communication','contacts','formation','evenements','locaux','redevances','comptabilite']},
 };
 const CATS={medical:'Médical',paramedical:'Paramédical',accueil:'Accueil',autre:'Autre'};
@@ -624,7 +626,7 @@ const uidGen=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2
 function realRole(){if(S.isInvestor)return'investisseur';const r=S.roles[S.uid]?.role;if(r&&ROLES[r])return r;if(S.isOwner||S.canAdmin)return'cofondatrice';if(S.canWrite)return'assistante';return'equipe'}
 function role(){const r=realRole();return(r==='cofondatrice'&&S.preview&&ROLES[S.preview])?S.preview:r}
 function navOrder(){const o=(cfg().nav&&cfg().nav.order)||[];const ids=VIEWS.map(v=>v.id);const base=ROLES.cofondatrice.views.concat(ids);const seq=o.filter(id=>ids.includes(id)).concat(base.filter(id=>!o.includes(id)));const r=seq.filter((id,i)=>seq.indexOf(id)===i);const ic=r.indexOf('contacts'),il=r.indexOf('locaux');if(ic>il&&il>=0){r.splice(ic,1);r.splice(il,0,'contacts')}['evenements','formation'].forEach(id=>{if(o.includes(id))return;const i=r.indexOf(id),ir=r.indexOf('contacts');if(ir>=0&&i>=0){r.splice(i,1);r.splice(r.indexOf('contacts')+1,0,id)}});return r}
-function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;if(v!==ROLES[r].views&&ROLES[r].views.includes('staff')&&!v.includes('staff')&&!(n.sansStaff||[]).includes(r))v=v.concat('staff');const ord=navOrder();return ord.filter(id=>v.includes(id))}
+function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;if(v!==ROLES[r].views&&ROLES[r].views.includes('staff')&&!v.includes('staff')&&!(n.sansStaff||[]).includes(r))v=v.concat('staff');if(ROLES[r].views.includes('guide')&&!v.includes('guide'))v=v.concat('guide');const ord=navOrder();return ord.filter(id=>v.includes(id))}
 const canView=v=>roleViews(role()).includes(v);
 const isTeamR=()=>['equipe','remplacante'].includes(role());
 const canWriteData=()=>S.canWrite!==false&&!!S.db&&!(S.preview&&S.preview!==realRole());
@@ -712,7 +714,7 @@ function render(){
   renderNav();
   const m=$('#main');
   const scroll=window.scrollY;
-  const fn={reseau:vReseau,accueil:vAccueil,monespace:vMonEspace,planning:vPlanning,remplacements:vRempl,staff:vStaff,equipe:vEquipe,recrutement:vRecrutement,contrats:vContrats,comptabilite:vCompta,redevances:vRedevances,bilan:vBilan,point:()=>typeof vPoint==='function'?vPoint():'<div class="skel">Chargement…</div>',locaux:vLocaux,contacts:vContacts,formation:vFormation,evenements:vEvenements,communication:vComm,acces:vAcces}[curView()];
+  const fn={reseau:vReseau,accueil:vAccueil,monespace:vMonEspace,planning:vPlanning,remplacements:vRempl,staff:vStaff,equipe:vEquipe,recrutement:vRecrutement,contrats:vContrats,comptabilite:vCompta,redevances:vRedevances,bilan:vBilan,point:()=>typeof vPoint==='function'?vPoint():'<div class="skel">Chargement…</div>',locaux:vLocaux,contacts:vContacts,formation:vFormation,guide:vGuide,evenements:vEvenements,communication:vComm,acces:vAcces}[curView()];
   let html='';
   try{html=fn()}catch(e){console.error(e);html=`<div class="empty"><b>Une erreur d'affichage est survenue</b>${esc(e.message)}</div>`}
   // conserver le focus des champs de recherche
@@ -1217,7 +1219,7 @@ function vMonEspace(){
     return`<div class="card" style="padding:18px 20px"><h3 style="font-family:var(--serif);font-size:14px;margin:0 0 4px;font-weight:500;text-transform:uppercase;letter-spacing:.02em">${title}</h3><div class="muted" style="font-size:12.5px;margin-bottom:10px">${esc(weekLabel(w))} · ${rows.length} demi-journée${rows.length>1?'s':''}</div>${rows.length?rows.map(x=>`<div style="display:grid;grid-template-columns:150px 170px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line2);font-size:13.5px"><b>${x.d.label} ${frD(addDays(w,x.i),{day:'numeric',month:'short'})}</b><span>${esc(x.s.label)} <span class="muted">${esc(x.s.horaire||'')}</span></span><span>${esc(x.r.nom)}${x.r.sous?` <span class="muted">· ${esc(x.r.sous)}</span>`:''}${x.prov?' <span class="badge sand">à confirmer</span>':''}</span></div>`).join(''):'<div class="muted">Aucun créneau cette semaine.</div>'}</div>`};
   const cw=mondayOf(new Date());ensureRemp();
   const myA=Object.values(S.abs||{}).filter(a=>a.membre===me&&(a.fin||a.debut)>=today()).sort((a,b)=>String(a.debut).localeCompare(String(b.debut)));
-  const absB=`<div class="section"><h2>Mes absences et vacances <small>vos vacations deviennent disponibles pour remplacement</small></h2>${canWriteData()?'<div class="toolbar"><button class="btn primary" data-act="abs-me">+ Déclarer une absence</button></div>':'<div class="note" style="margin-bottom:12px">Votre accès ne permet pas encore d\'enregistrer : demandez à Celene un compte « Assistante ou remplaçante ».</div>'}${myA.length?`<div class="card">${myA.map(a=>`<div class="rp-row"><b>${a.debut===(a.fin||a.debut)?'Le '+frD(a.debut):'Du '+frD(a.debut)+' au '+frD(a.fin)}</b><span>${a.creneau?esc((C.creneaux.find(c=>c.id===a.creneau)||{}).label||''):'Journée entière'}</span><span>${esc(a.motif||'')}</span><span>${canWriteData()?`<button class="btn sm ghost danger" data-act="abs-del" data-id="${a.id}">Annuler</button>`:''}</span></div>`).join('')}</div>`:'<div class="muted">Aucune absence déclarée.</div>'}</div>`;
+  const absB=`<div class="section"><h2>Mes absences et vacances <small>l’équipe s’occupe de la suite</small></h2>${canWriteData()?'<div class="toolbar"><button class="btn primary" data-act="abs-me">+ Déclarer une absence</button></div>':'<div class="note" style="margin-bottom:12px">Votre accès ne permet pas encore d\'enregistrer : demandez à Celene un compte « Assistante ou remplaçante ».</div>'}${myA.length?`<div class="card">${myA.map(a=>`<div class="rp-row"><b>${a.debut===(a.fin||a.debut)?'Le '+frD(a.debut):'Du '+frD(a.debut)+' au '+frD(a.fin)}</b><span>${a.creneau?esc((C.creneaux.find(c=>c.id===a.creneau)||{}).label||''):'Journée entière'}</span><span>${esc(a.motif||'')}</span><span>${canWriteData()?`<button class="btn sm ghost danger" data-act="abs-del" data-id="${a.id}">Annuler</button>`:''}</span></div>`).join('')}</div>`:'<div class="muted">Aucune absence déclarée.</div>'}</div>`;
   const N=S.agdN||6;const ws=[];for(let k=0;k<N;k++)ws.push(addDays(cw,7*k));
   const pend=ws.map(w=>{try{return loadWeek(w)}catch(e){return null}}).filter(Boolean);if(pend.length&&!S.agdWait){S.agdWait=1;Promise.all(pend).then(()=>{S.agdWait=0;render()})}
   const t=today();const wr=canWriteData();let tot=0,off=0;
@@ -2019,6 +2021,41 @@ document.getElementById('main').addEventListener('click',async e=>{if(curView()!
   const b=e.target.closest('[data-act^="rs-"]');if(!b||b.disabled)return;const a=b.dataset.act;
   if(a==='rs-prev'||a==='rs-next'){S.rs.mois=addMonth(S.rs.mois,a==='rs-prev'?-1:1);S.rs.data=null;S.rs.err='';render()}
   else if(a==='rs-copy'){try{await navigator.clipboard.writeText(rsText());toast('Résumé copié : collez-le dans un mail pour vos associés.')}catch(err){toast('Copie refusée par le navigateur.',1)}}});
+/* Mode d'emploi : les procédures de la plateforme, selon le rôle (les cofondatrices voient tout) */
+const GUIDE={
+ titulaire:{label:'Titulaires',intro:'Pour les praticiennes de l’équipe : ce que vous avez à faire sur la plateforme, et ce que l’équipe gère pour vous.',items:[
+  ['Je suis absente ou en congé : comment le déclarer ?',['Allez dans <b>Équipe › Mes absences</b> (ou <b>Mon espace</b>), puis cliquez sur <b>+ Déclarer une absence</b>.','Indiquez la date de début et la date de fin : <b>les deux jours sont inclus</b>. Pour une seule demi-journée, mettez la même date et choisissez matin ou après-midi.','Choisissez le motif, puis enregistrez.','C’est tout : l’assistante ou une cofondatrice décide ensuite s’il faut vous faire remplacer. Vous n’avez rien d’autre à faire.'],'Déclarez vos absences le plus tôt possible : c’est ce qui laisse le temps de trouver une remplaçante.'],
+  ['Je me suis trompée dans une absence',['Dans <b>Équipe › Mes absences</b>, supprimez l’absence erronée, puis déclarez-la de nouveau avec les bonnes dates.','Si une remplaçante a déjà pris le créneau, prévenez l’assistante.']],
+  ['Où voir mes jours et ma salle ?',['Ouvrez <b>Planning des salles</b>, vue <b>Par personne</b>, et choisissez votre nom.','Un <b>R</b> à côté d’un créneau veut dire qu’une remplaçante est prévue à votre nom ce jour-là (« R · Léa » donne son prénom).','Le planning est en lecture seule : il se remplit tout seul à partir des fiches Équipe et des absences.']],
+  ['Je change de salle ou de jours, définitivement',['Prévenez l’assistante ou une cofondatrice, avec la date du changement.','Elle met à jour votre fiche (« Présence › Déclarer une modification ») ; le planning suit automatiquement.'],'Un congé ou une absence n’est pas un changement définitif : utilisez « Mes absences ».'],
+  ['Je voudrais qu’une remplaçante vienne régulièrement à mon nom',['Parlez-en à Florence ou Anne-Sophie.','Si c’est d’accord, elles l’ajoutent dans votre fiche (« Remplacement régulier ») et les créneaux sont proposés aux remplaçantes.']]
+ ]},
+ assistante:{label:'Assistantes',intro:'Pour l’accueil et le secrétariat : absences, remplacements, fiches de l’équipe.',items:[
+  ['Une praticienne m’annonce une absence',['Allez dans <b>Équipe › Absences &amp; congés</b>, puis <b>+ Déclarer une absence</b>.','Choisissez la praticienne, les dates (<b>début et fin incluses</b>), matin, après-midi ou journée, et le motif.','C’est le seul endroit où l’on déclare une absence : elle apparaît partout (planning, agenda des présences, remplacements).']],
+  ['Faut-il la faire remplacer ?',['Allez dans <b>Absences &amp; remplacements › Absences</b>. Les absences « à décider » sont signalées.','Pour chaque absence d’une praticienne <b>médicale</b> (salles 1 à 4), cliquez sur <b>Ouvrir au remplacement</b> ou <b>Pas de remplacement</b>.','Si vous l’ouvrez, ses créneaux apparaissent tout de suite dans « Remplacements à pourvoir », visibles par les remplaçantes.'],'Les paramédicales (ostéo, kiné, psy, diététique…) ne sont jamais remplacées : rien à décider pour elles.'],
+  ['Suivre les remplacements',['Onglet <b>Remplacements à pourvoir</b> : le filtre <b>Type</b> sépare <b>Ponctuel</b> (une absence ouverte) et <b>Régulier</b> (une remplaçante qui vient régulièrement au nom d’une titulaire).','Quand une remplaçante clique « Je prends », le créneau est validé tout de suite à son nom.','Un créneau marqué <b>à confirmer</b> : dès que la remplaçante a confirmé, cliquez sur <b>Confirmer</b>. <b>Libérer</b> remet le créneau à pourvoir.']],
+  ['Lire le planning des salles',['Le planning est en <b>lecture seule</b> : tout se fait depuis <b>Équipe</b>.','Vue <b>Créneaux libres</b> : « Libre » = salle vide ; « Dispo remplacement » (orange) = créneau ouvert aux remplaçantes ; « R · nom » (bleu) = remplaçante prévue ; croix rouge = salle occupée.','« X (absente) · R » dans une case : la titulaire est absente et une remplaçante vient.']],
+  ['Une praticienne change de salle ou de jours',['Ouvrez sa fiche dans <b>Équipe</b>, partie <b>Présence</b>.','Cliquez sur <b>Déclarer une modification</b> : date de début (un lundi), salle et demi-journées.','L’ancienne présence s’arrête toute seule la veille et part dans l’historique. Le planning se met à jour.'],'Pour quelques jours seulement dans une autre salle, utilisez « Exception ponctuelle », tout en bas de la fiche. C’est rare.'],
+  ['Une nouvelle personne arrive',['Dans <b>Équipe</b>, cliquez sur <b>+ Ajouter une personne</b> et remplissez la fiche (date d’entrée comprise).','À l’enregistrement, la fiche se rouvre : indiquez sa <b>Présence</b> (salle et demi-journées).','Avant sa date d’arrivée, elle apparaît en pointillés dans le planning, avec « dès le … ».']]
+ ]},
+ remplacante:{label:'Remplaçantes',intro:'Pour les médecins remplaçantes : trouver et prendre des créneaux au centre.',items:[
+  ['Voir les créneaux disponibles',['Connectez-vous sur <b>celene-care.pro</b> avec votre accès.','Ouvrez <b>Remplacements</b>, onglet <b>Remplacements à pourvoir</b>.','Chaque ligne donne la date, la demi-journée, la salle et la titulaire. Le filtre <b>Type</b> sépare <b>Ponctuel</b> (une absence) et <b>Régulier</b> (créneaux réguliers au nom d’une titulaire).']],
+  ['Prendre un créneau',['Cliquez sur <b>Je prends</b> sur la ligne qui vous intéresse.','C’est validé tout de suite : le créneau est à votre nom et apparaît dans le planning.','Une confirmation par e-mail est en cours d’installation.'],'Premier arrivé, premier servi : un créneau pris n’est plus proposé aux autres remplaçantes.'],
+  ['Je ne peux plus venir',['Sur la ligne du créneau, cliquez sur <b>Me retirer</b> : il redevient disponible.','Si c’est pour bientôt, prévenez aussi l’accueil.']],
+  ['Voir mes créneaux',['Ouvrez <b>Planning des salles</b> : vos créneaux sont marqués « R · votre nom ».']]
+ ]},
+ cofondatrice:{label:'Cofondatrices',intro:'Ce que vous seules faites, en plus de tout ce que font les assistantes.',items:[
+  ['Donner un accès à quelqu’un',['La personne crée son compte avec l’invitation envoyée depuis <b>Accès &amp; paramètres</b>.','Dans la liste des inscrits, choisissez son rôle : <b>Assistante</b>, <b>Équipe soignante</b> (titulaires) ou <b>Remplaçante</b>.','Chaque rôle ne voit que ses onglets, et ici que son mode d’emploi. « Voir la plateforme comme », en bas du menu, vous montre ce qu’elle voit.']],
+  ['Mettre en place un remplacement régulier',['Ouvrez la fiche de la titulaire (praticiennes médicales uniquement), partie <b>Remplacements › Remplacement régulier</b>.','Choisissez la salle, les demi-journées et les dates (sans date de fin = sans limite), puis ajoutez.','Ces créneaux sont proposés aux remplaçantes, sauf quand la titulaire travaille elle-même. Ils sont listés dans « Remplacements réguliers en place ».']],
+  ['Décider des remplacements',['Comme les assistantes : <b>Absences &amp; remplacements › Absences</b>, puis « Ouvrir au remplacement » ou « Pas de remplacement ».','Les créneaux « à confirmer » se valident avec <b>Confirmer</b>.']]
+ ]}
+};
+function guideFor(r){return r==='cofondatrice'?['titulaire','assistante','remplacante','cofondatrice']:r==='assistante'?['assistante']:r==='remplacante'?['remplacante']:r==='equipe'?['titulaire']:[]}
+function vGuide(){const ks=guideFor(role());const head=pageHead('Mode d’emploi','Les bons gestes sur la plateforme, pas à pas');
+  if(!ks.length)return head+'<div class="empty"><b>Rien pour ce profil</b></div>';
+  const k=ks.includes(S.gd)?S.gd:ks[0];const G=GUIDE[k];
+  const tabs=ks.length>1?`<div class="toolbar"><div class="seg">${ks.map(x=>`<button class="${x===k?'on':''}" data-act="gd-tab" data-id="${x}">${GUIDE[x].label}</button>`).join('')}</div><span class="grow"></span><span class="muted" style="font-size:12px">Chaque profil ne voit que sa partie.</span></div>`:'';
+  return head+tabs+`<p class="muted" style="margin:0 0 14px;font-size:13.5px">${G.intro}</p>`+G.items.map(([t,steps,tip],i)=>`<details class="card" style="padding:14px 18px;margin-bottom:10px"${i===0?' open':''}><summary style="cursor:pointer;font-weight:600;font-size:14.5px">${t}</summary><ol style="margin:10px 0 0;padding-left:20px;line-height:1.65;font-size:13.5px">${steps.map(s=>`<li style="margin-bottom:4px">${s}</li>`).join('')}</ol>${tip?`<div class="note" style="margin-top:10px;font-size:12.5px">${tip}</div>`:''}</details>`).join('')}
 function vFormation(){return pageHead('Formation','Formations de l’équipe Celene')+'<div class="empty"><b>Aucune formation pour l’instant</b>Cet onglet sera rempli prochainement.</div>'}
 function vEvenements(){return pageHead('Événements','Événements organisés par Celene ou auxquels Celene participe')+'<div class="empty"><b>Aucun événement pour l’instant</b>Cet onglet sera rempli prochainement.</div>'}
 function vLocaux(){
@@ -2534,6 +2571,7 @@ M.addEventListener('click',async e=>{
       case'agd-on':{const a=(S.abs||{})[id];if(!a)break;if(!await confirmBox('Vous venez finalement ?','L\'absence est annulée et les responsables sont prévenus.','Confirmer'))break;notify('retour',a);delete S.abs[id];render();write('absences/'+id,()=>S.db.doc('absences/'+id).delete(),'absence');break}
       case'abs-me':if(!(S.roles[S.uid]?.equipeId||S.moi)){toast('Choisissez d\'abord votre nom.',1);break}openAbs(true);break;
       case'rp-tab':S.rpTab=id;render();break;
+      case'gd-tab':S.gd=id;render();break;
       case'rp-conf':{const d0=S.rempl[id];if(!d0)break;const nom=String(d0.remplacantNom||'').replace(/ \(à confirmer\)$/,'');d0.statut='confirme';d0.remplacantNom=nom;render();write('remplacements/'+id,()=>S.db.doc('remplacements/'+id).update({statut:'confirme',remplacantNom:nom}),'remplacement');toast('Remplacement confirmé.');break}
       case'go-abs':e.preventDefault&&e.preventDefault();S.tm=S.tm||{};S.tm.tab='absences';go('equipe');break;
       case'rp-fiche':openEq(id);break;
