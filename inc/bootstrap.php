@@ -45,6 +45,7 @@ const RULES = [
   'consodem'     => ['read' => 'view',     'write' => 'view'],
   'absences'     => ['read' => 'view',     'write' => 'view'],
   'notifs'       => ['read' => 'view',     'write' => 'view'],
+  'entretiens'   => ['read' => 'view',     'write' => 'view'],
   'evenements'   => ['read' => 'view',     'write' => 'admin'],
 ];
 

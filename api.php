@@ -195,13 +195,19 @@ function inner(array $seg) {
 }
 function rule(array $seg): array { return RULES[$seg[0]] ?? RULES['']; }
 
-function may_read(array $seg): bool { global $LVL; $seg = inner($seg); return $seg !== false && $LVL >= LEVELS[rule($seg)['read']]; }
+/* Entretiens : réservés aux cofondatrices et aux soignantes (qui réservent leur créneau). L'assistante et les remplaçantes n'y ont pas accès. */
+function no_entretiens(array $seg): bool {
+  global $WLVL;
+  return in_array($seg[0], ['entretiens', 'entretiensCR'], true) && $WLVL === LEVELS['interact'] && !in_array(my_role(), ['equipe', 'infirmiere'], true);
+}
+function may_read(array $seg): bool { global $LVL; $seg = inner($seg); return $seg !== false && !no_entretiens($seg) && $LVL >= LEVELS[rule($seg)['read']]; }
 function may_write(array $seg): bool {
   global $WLVL, $UID;
   $LVL = $WLVL;
   $full = $seg;
   $seg = inner($seg);
   if ($seg === false) return false;
+  if (no_entretiens($seg)) return false;
   $r = rule($seg);
   if (isset($r['self']) && count($seg) === 2 && $seg[1] === $UID && $LVL >= LEVELS[$r['self']]) return true;
   /* Remplaçante : elle prend ou libère ses vacations, s'inscrit à un staff, signale un consommable manquant. Rien d'autre. */
