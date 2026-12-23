@@ -40,6 +40,11 @@ const RULES = [
   'tbmsg'        => ['read' => 'view',     'write' => 'admin'],
   'tbmsglus'     => ['read' => 'view',     'write' => 'admin', 'self' => 'view'],
   'formations'   => ['read' => 'view',     'write' => 'admin'],
+  'feinscr'      => ['read' => 'view',     'write' => 'admin', 'self' => 'view'],
+  /* Les soignantes signalent un consommable manquant et déclarent leurs absences */
+  'consodem'     => ['read' => 'view',     'write' => 'view'],
+  'absences'     => ['read' => 'view',     'write' => 'view'],
+  'notifs'       => ['read' => 'view',     'write' => 'view'],
   'evenements'   => ['read' => 'view',     'write' => 'admin'],
 ];
 

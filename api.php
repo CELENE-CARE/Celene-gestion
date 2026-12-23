@@ -204,22 +204,37 @@ function may_write(array $seg): bool {
   if ($seg === false) return false;
   $r = rule($seg);
   if (isset($r['self']) && count($seg) === 2 && $seg[1] === $UID && $LVL >= LEVELS[$r['self']]) return true;
+  /* Remplaçante : elle prend ou libère ses vacations, s'inscrit à un staff, signale un consommable manquant. Rien d'autre. */
+  if (my_role() === 'remplacante' && $LVL < LEVELS['admin']) {
+    if (count($seg) !== 2) return false;
+    if ($seg[0] === 'remplacements') {
+      $st = db()->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?'); $st->execute([implode('/', $full)]);
+      $old = $st->fetchColumn();
+      if ($old === false) return true;
+      $d = json_decode((string)$old, true);
+      return is_array($d) && ($d['remplacantUid'] ?? '') === $UID;
+    }
+    if ($seg[0] === 'staffinscr') { $p = explode('__', $seg[1]); return count($p) === 2 && $p[1] === $UID; }
+    return $seg[0] === 'consodem';
+  }
   if ($seg[0] === 'staff' || $seg[0] === 'staffinscr') {
     if ($LVL < LEVELS['view'] || count($seg) !== 2) return false;
     if ($seg[0] === 'staff' && $seg[1] === '_reglages') return $LVL >= LEVELS['admin'];
-    if ($LVL >= LEVELS['interact'] || staff_organiser($full) || ($seg[0] === 'staff' && is_infirmiere())) return true;
+    if ($LVL >= LEVELS['interact'] || staff_organiser($full) || ($seg[0] === 'staff' && my_role() === 'infirmiere')) return true;
     if ($seg[0] === 'staffinscr') { $p = explode('__', $seg[1]); return count($p) === 2 && $p[1] === $UID; }
     return false;
   }
   return $LVL >= LEVELS[$r['write']];
 }
-/* Infirmière coordinatrice : rôle donné dans Accès (roles/<compte>) ; elle rédige les comptes rendus de staff */
-function is_infirmiere(): bool {
+/* Rôle donné dans Accès (roles/<compte>) : infirmiere, remplacante… */
+function my_role(): string {
   global $UID;
+  static $r = null;
+  if ($r !== null) return $r;
   $st = db()->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?');
   $st->execute(['roles/' . $UID]);
   $d = json_decode((string)$st->fetchColumn(), true);
-  return is_array($d) && ($d['role'] ?? '') === 'infirmiere';
+  return $r = (is_array($d) ? (string)($d['role'] ?? '') : '');
 }
 /* Organisatrices des staffs : comptes désignés dans les réglages du centre */
 function staff_organiser(array $full): bool {
