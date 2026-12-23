@@ -544,6 +544,7 @@ const ICONS={
   contacts:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="15" height="18" rx="1.5"/><circle cx="11.5" cy="10" r="2.6"/><path d="M7.5 17c.6-2 2.2-3 4-3s3.4 1 4 3"/><path d="M19 7h2M19 12h2M19 17h2"/></svg>',
   rempl:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></svg>',
   guide:'<svg viewBox="0 0 24 24"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.5 1.5 0 0 0-1.5-1.5H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.5 1.5 0 0 1 1.5-1.5H20z"/></svg>',
+  conso:'<svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>',
   formation:'<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>',
   evenements:'<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
   staff:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19c.7-3.2 2.9-5 5.5-5s4.8 1.8 5.5 5"/><path d="M14 14.6c.8-.4 1.6-.6 2.5-.6 2.3 0 4.2 1.6 4.8 4.5"/></svg>',
@@ -556,6 +557,7 @@ const VIEWS=[
   {id:'planning',label:'Planning des salles',icon:'planning'},
   {id:'remplacements',label:'Absences & remplacements',icon:'rempl',labelEquipe:'Remplacements'},
   {id:'staff',label:'Staff',icon:'staff'},
+  {id:'conso',label:'Consommables',icon:'conso'},
   {id:'equipe',label:'Équipe',icon:'equipe'},
   {id:'recrutement',label:'Recrutement',icon:'recrutement'},
   {id:'formation',label:'Formation',icon:'formation'},
@@ -571,9 +573,9 @@ const VIEWS=[
   {id:'acces',label:'Accès & paramètres',icon:'acces'},
 ];
 const ROLES={
-  cofondatrice:{label:'Co-fondatrice',views:['reseau','accueil','equipe','planning','remplacements','staff','recrutement','communication','contacts','formation','evenements','locaux','contrats','redevances','comptabilite','acces','point','guide']},
-  assistante:{label:'Assistante',views:['accueil','planning','remplacements','staff','equipe','recrutement','contrats','guide']},
-  equipe:{label:'Équipe soignante',views:['monespace','planning','staff','equipe','guide']},
+  cofondatrice:{label:'Co-fondatrice',views:['reseau','accueil','equipe','planning','remplacements','staff','conso','recrutement','communication','contacts','formation','evenements','locaux','contrats','redevances','comptabilite','acces','point','guide']},
+  assistante:{label:'Assistante',views:['accueil','planning','remplacements','staff','conso','equipe','recrutement','contrats','guide']},
+  equipe:{label:'Équipe soignante',views:['monespace','planning','staff','conso','equipe','guide']},
   remplacante:{label:'Remplaçante',views:['remplacements','planning','guide']},
   investisseur:{label:'Investisseur',views:['reseau','point','accueil','planning','remplacements','equipe','recrutement','communication','contacts','formation','evenements','locaux','redevances','comptabilite']},
 };
@@ -641,7 +643,7 @@ const uidGen=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2
 function realRole(){if(S.isInvestor)return'investisseur';const r=S.roles[S.uid]?.role;if(r&&ROLES[r])return r;if(S.isOwner||S.canAdmin)return'cofondatrice';if(S.canWrite)return'assistante';return'equipe'}
 function role(){const r=realRole();return(r==='cofondatrice'&&S.preview&&ROLES[S.preview])?S.preview:r}
 function navOrder(){const o=(cfg().nav&&cfg().nav.order)||[];const ids=VIEWS.map(v=>v.id);const base=ROLES.cofondatrice.views.concat(ids);const seq=o.filter(id=>ids.includes(id)).concat(base.filter(id=>!o.includes(id)));const r=seq.filter((id,i)=>seq.indexOf(id)===i);const ic=r.indexOf('contacts'),il=r.indexOf('locaux');if(ic>il&&il>=0){r.splice(ic,1);r.splice(il,0,'contacts')}['evenements','formation'].forEach(id=>{if(o.includes(id))return;const i=r.indexOf(id),ir=r.indexOf('contacts');if(ir>=0&&i>=0){r.splice(i,1);r.splice(r.indexOf('contacts')+1,0,id)}});return r}
-function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;if(v!==ROLES[r].views&&ROLES[r].views.includes('staff')&&!v.includes('staff')&&!(n.sansStaff||[]).includes(r))v=v.concat('staff');if(ROLES[r].views.includes('guide')&&!v.includes('guide'))v=v.concat('guide');const ord=navOrder();return ord.filter(id=>v.includes(id))}
+function roleViews(r){const n=cfg().nav;let v=(r!=='cofondatrice'&&r!=='investisseur'&&n&&n.roles&&Array.isArray(n.roles[r]))?n.roles[r]:ROLES[r].views;if(v!==ROLES[r].views&&ROLES[r].views.includes('staff')&&!v.includes('staff')&&!(n.sansStaff||[]).includes(r))v=v.concat('staff');['guide','conso'].forEach(x=>{if(ROLES[r].views.includes(x)&&!v.includes(x))v=v.concat(x)});const ord=navOrder();return ord.filter(id=>v.includes(id))}
 const canView=v=>roleViews(role()).includes(v);
 const isTeamR=()=>['equipe','remplacante'].includes(role());
 const canWriteData=()=>S.canWrite!==false&&!!S.db&&!(S.preview&&S.preview!==realRole());
@@ -730,7 +732,7 @@ function render(){
   renderNav();
   const m=$('#main');
   const scroll=window.scrollY;
-  const fn={reseau:vReseau,accueil:vAccueil,monespace:vMonEspace,planning:vPlanning,remplacements:vRempl,staff:vStaff,equipe:vEquipe,recrutement:vRecrutement,contrats:vContrats,comptabilite:vCompta,redevances:vRedevances,bilan:vBilan,point:()=>typeof vPoint==='function'?vPoint():'<div class="skel">Chargement…</div>',locaux:vLocaux,contacts:vContacts,formation:vFormation,guide:vGuide,evenements:vEvenements,communication:vComm,acces:vAcces}[curView()];
+  const fn={reseau:vReseau,accueil:vAccueil,monespace:vMonEspace,planning:vPlanning,remplacements:vRempl,staff:vStaff,equipe:vEquipe,recrutement:vRecrutement,contrats:vContrats,comptabilite:vCompta,redevances:vRedevances,bilan:vBilan,point:()=>typeof vPoint==='function'?vPoint():'<div class="skel">Chargement…</div>',locaux:vLocaux,contacts:vContacts,formation:vFormation,conso:vConso,guide:vGuide,evenements:vEvenements,communication:vComm,acces:vAcces}[curView()];
   let html='';
   try{html=fn()}catch(e){console.error(e);html=`<div class="empty"><b>Une erreur d'affichage est survenue</b>${esc(e.message)}</div>`}
   // conserver le focus des champs de recherche
@@ -1213,7 +1215,7 @@ function vAccueil(){
       fin=`<div class="kpi"><div class="l">Chiffre d'affaires</div><div class="v">${eur(f(['70'],1))}</div><div class="s">${mLabel(D.debut)} – ${mLabel(D.fin)}</div></div><div class="kpi"><div class="l">Résultat</div><div class="v ${res<0?'neg':''}">${eur(res)}</div><div class="s"><a href="#comptabilite">Voir la comptabilité</a></div></div><div class="kpi"><div class="l">Trésorerie</div><div class="v ${tr<0?'neg':''}">${eur(tr)}</div><div class="s">fin ${mLabel(D.fin)}</div></div>`}
     else fin=`<div class="kpi"><div class="l">Comptabilité</div><div class="v" style="font-size:20px;margin-top:12px">Aucun import</div><div class="s"><a href="#comptabilite">Importer l'export Pennylane</a></div></div>`;
   }
-  const kp=`<div class="kpis"><div class="kpi"><div class="l">Occupation cette semaine</div><div class="v">${pct(st.rate)}</div><div class="s">${st.tot-st.occ} demi-journées libres</div></div><div class="kpi"><div class="l">Occupation semaine type</div><div class="v">${pct(stT.rate)}</div><div class="s">${stT.occ} demi-journées sur ${stT.tot} · <a href="#planning">Planning</a></div></div>${freqKpi()}<div class="kpi"><div class="l">Recrutements en cours</div><div class="v">${enCours.length}</div><div class="s"><a href="#recrutement">Voir le pipeline</a></div></div>${fin}</div>`;
+  const kp=`<div class="kpis">${consoKpi()}<div class="kpi"><div class="l">Occupation cette semaine</div><div class="v">${pct(st.rate)}</div><div class="s">${st.tot-st.occ} demi-journées libres</div></div><div class="kpi"><div class="l">Occupation semaine type</div><div class="v">${pct(stT.rate)}</div><div class="s">${stT.occ} demi-journées sur ${stT.tot} · <a href="#planning">Planning</a></div></div>${freqKpi()}<div class="kpi"><div class="l">Recrutements en cours</div><div class="v">${enCours.length}</div><div class="s"><a href="#recrutement">Voir le pipeline</a></div></div>${fin}</div>`;
   const nm=c=>esc([c.prenom,c.nom].filter(Boolean).join(' ')||'Sans nom');
   const block=(title,items,empty,fmt,link)=>`<div class="card" style="padding:18px 20px"><div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px"><h3 style="font-family:var(--serif);font-size:14px;margin:0;font-weight:500;text-transform:uppercase;letter-spacing:.02em">${title}</h3><span class="badge ${items.length?'acc':''}">${items.length}</span>${link?`<a href="${link[0]}" style="margin-left:auto;font-size:12.5px">${link[1]}</a>`:''}</div>${items.length?items.slice(0,6).map(fmt).join(''):`<div class="muted" style="font-size:13px">${empty}</div>`}${items.length>6?`<div class="muted" style="font-size:12px;margin-top:6px">et ${items.length-6} autre${items.length-6>1?'s':''}</div>`:''}</div>`;
   const li=(c,extra)=>`<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line2);font-size:13px;cursor:pointer" data-rec="${c.id}"><b style="font-weight:600">${nm(c)}</b><span class="muted">${esc(c.specialite||'')}</span><span style="margin-left:auto;color:var(--accent-ink)">${esc(extra||'')}</span></div>`;
@@ -2147,6 +2149,65 @@ function openLoc(id){
   </form>`,`${id?`<button class="btn danger" data-act="loc-del" data-id="${id}" style="margin-right:auto">Supprimer</button>`:''}<button class="btn" data-x>Annuler</button><button class="btn primary" data-submit="loc">Enregistrer</button>`);
 }
 
+/* ========================= CONSOMMABLES ========================= */
+const CS_FAM=['Hygiène','Matériel de soin','Gynécologie','Ostéo · Kiné','Accueil & bureau','Ménage','Autre'];
+const CS_FREQ=[[0,'Ponctuelle'],[7,'Chaque semaine'],[14,'Toutes les 2 semaines'],[30,'Chaque mois'],[60,'Tous les 2 mois'],[90,'Chaque trimestre']];
+S.cs={sub:false,items:{},dem:{}};
+function ensureConso(){if(S.cs.sub||!S.db)return;S.cs.sub=true;
+  subCol('conso',S.db.collection('conso'),s=>{S.cs.items=docsToMap(s)});
+  subCol('consodem',S.db.collection('consodem'),s=>{S.cs.dem=docsToMap(s)})}
+const csOpen=()=>Object.values(S.cs.dem||{}).filter(d=>d.statut!=='commandee').sort((a,b)=>String(a.cree).localeCompare(String(b.cree)));
+const csFreqL=f=>(CS_FREQ.find(x=>x[0]===+f)||[0,'—'])[1];
+function csDue(p){return +p.frequence>0&&p.derniereCommande&&addDays(p.derniereCommande,+p.frequence)<=today()}
+function consoKpi(){if(!canEditUI())return'';ensureConso();const n=csOpen().length,due=Object.values(S.cs.items||{}).filter(csDue).length;if(!n&&!due)return'';
+  return`<a class="kpi" href="#conso" style="text-decoration:none;color:inherit;border-color:var(--peach)"><div class="l">Consommables à commander</div><div class="v">${n}</div><div class="s">${n?'demande'+(n>1?'s':'')+' des praticiennes':''}${n&&due?' · ':''}${due?due+' à recommander':''}</div></a>`}
+function vConso(){ensureConso();const admin=canEditUI();
+  const head=pageHead('Consommables',admin?'Ce qu’il faut commander, et où':'Il manque quelque chose ? Signalez-le en un clic',admin?'<button class="btn primary" data-cs="new">+ Ajouter un produit</button>':'');
+  if(notReady(['conso','consodem']))return head+'<div class="skel">Chargement…</div>';
+  const items=Object.values(S.cs.items).filter(p=>p.actif!==false).sort((a,b)=>(a.nom||'').localeCompare(b.nom||'','fr'));
+  const fams=[...new Set(CS_FAM.concat(items.map(p=>p.famille||'Autre')))].filter(f=>items.some(p=>(p.famille||'Autre')===f));
+  const open=csOpen();const openOf=id=>open.filter(d=>d.produit===id);
+  if(!items.length)return head+dbBanner()+`<div class="empty"><b>Aucun produit pour l’instant</b>${admin?'Ajoutez les consommables avec « + Ajouter un produit », ou envoyez la liste pour l’importer.':'La liste sera bientôt disponible.'}</div>`;
+  if(!admin){return head+dbBanner()+fams.map(f=>`<div class="section"><h2>${esc(f)}</h2><div class="card" style="padding:4px 0">${items.filter(p=>(p.famille||'Autre')===f).map(p=>`<div class="rp-row" style="grid-template-columns:1fr auto;padding:10px 16px"><span><b>${esc(p.nom)}</b>${p.note?` <span class="muted" style="font-size:12.5px">${esc(p.note)}</span>`:''}</span>${openOf(p.id).length?'<span class="badge sage">Signalé, commande en cours</span>':`<button class="btn sm" data-cs="manque" data-id="${esc(p.id)}">Il en manque</button>`}</div>`).join('')}</div></div>`).join('')}
+  const due=items.filter(csDue);
+  const alert=(open.length||due.length)?`<div class="section"><h2>À commander <small>${open.length} demande${open.length>1?'s':''}${due.length?' · '+due.length+' à recommander':''}</small></h2><div class="card" style="padding:4px 0">${open.map(d=>{const p=S.cs.items[d.produit]||{};return`<div class="rp-row" style="grid-template-columns:1fr auto;padding:10px 16px"><span><b>${esc(p.nom||d.nomProduit||'Produit')}</b> <span class="muted" style="font-size:12.5px">· signalé par ${esc(d.nom||'—')} le ${esc(frD(String(d.cree).slice(0,10),{day:'numeric',month:'short'}))}${d.comment?' · « '+esc(d.comment)+' »':''}</span>${p.lien?` · ${csLink(p.lien)}`:''}</span><button class="btn sm primary" data-cs="cmd" data-id="${esc(d.id)}">Commandé</button></div>`}).join('')}${due.filter(p=>!openOf(p.id).length).map(p=>`<div class="rp-row" style="grid-template-columns:1fr auto;padding:10px 16px"><span><b>${esc(p.nom)}</b> <span class="muted" style="font-size:12.5px">· à recommander (${esc(csFreqL(p.frequence).toLowerCase())}, dernière commande le ${esc(frD(p.derniereCommande,{day:'numeric',month:'short'}))})</span>${p.lien?` · ${csLink(p.lien)}`:''}</span><button class="btn sm primary" data-cs="cmdp" data-id="${esc(p.id)}">Commandé</button></div>`).join('')}</div></div>`:'';
+  const tbl=fams.map(f=>`<div class="section"><h2>${esc(f)}</h2><div class="tablewrap" style="max-height:none"><table class="data"><thead><tr><th>Produit</th><th class="num">Prix</th><th>Fréquence</th><th>Où commander</th><th>Dernière commande</th><th></th></tr></thead><tbody>${items.filter(p=>(p.famille||'Autre')===f).map(p=>`<tr><td><b>${esc(p.nom)}</b>${p.note?`<div class="muted" style="font-size:12px">${esc(p.note)}</div>`:''}${openOf(p.id).length?' <span class="badge red">Demandé</span>':csDue(p)?' <span class="badge sand">À recommander</span>':''}</td><td class="num">${p.prix!==''&&p.prix!=null?esc((+p.prix).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})):'—'}</td><td>${esc(csFreqL(p.frequence))}</td><td>${p.lien?csLink(p.lien):'<span class="muted">—</span>'}${p.fournisseur?`<div class="muted" style="font-size:12px">${esc(p.fournisseur)}</div>`:''}</td><td>${p.derniereCommande?esc(frD(p.derniereCommande,{day:'numeric',month:'short',year:'numeric'})):'<span class="muted">—</span>'}</td><td style="text-align:right;white-space:nowrap"><button class="btn sm" data-cs="cmdp" data-id="${esc(p.id)}">Commandé</button> <button class="btn sm ghost" data-cs="edit" data-id="${esc(p.id)}">Modifier</button></td></tr>`).join('')}</tbody></table></div></div>`).join('');
+  return head+dbBanner()+alert+tbl}
+function csLink(l){const u=String(l).trim();return/^https?:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])}</a>`:esc(u)}
+function csForm(p){p=p||{};const fams=[...new Set(CS_FAM.concat(Object.values(S.cs.items).map(x=>x.famille).filter(Boolean)))];
+  drawer(p.id?'Modifier le produit':'Ajouter un produit',`<form class="form" data-csid="${esc(p.id||'')}">
+    <label class="full">Produit<input class="in" name="nom" required value="${esc(p.nom||'')}" placeholder="ex. Gants d’examen nitrile taille M"></label>
+    <label>Famille<input class="in" name="famille" list="cs-fams" value="${esc(p.famille||'')}" placeholder="ex. Hygiène"><datalist id="cs-fams">${fams.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
+    <label>Prix (€)<input class="in" name="prix" inputmode="decimal" value="${esc(p.prix??'')}"></label>
+    <label>Fréquence de commande<select class="in" name="frequence">${CS_FREQ.map(([v,l])=>`<option value="${v}" ${+p.frequence===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label>Dernière commande<input class="in" type="date" name="derniereCommande" value="${esc(p.derniereCommande||'')}"></label>
+    <label class="full">Où commander (lien ou adresse)<input class="in" name="lien" value="${esc(p.lien||'')}" placeholder="https://… ou adresse du fournisseur"></label>
+    <label class="full">Fournisseur<input class="in" name="fournisseur" value="${esc(p.fournisseur||'')}"></label>
+    <label class="full">Précision visible par les praticiennes (facultatif)<input class="in" name="note" value="${esc(p.note||'')}" placeholder="ex. boîte de 100, rangé dans l’armoire de la salle 3"></label>
+  </form>`,`${p.id?`<button class="btn danger" data-csok="del" style="margin-right:auto">Supprimer</button>`:''}<button class="btn" data-x>Annuler</button><button class="btn primary" data-csok="save">Enregistrer</button>`);
+  $('#layer').onclick=csLayer}
+function csManqueForm(p){drawer('Il en manque',`<form class="form" data-csp="${esc(p.id)}"><p class="full" style="margin:0"><b>${esc(p.nom)}</b></p>
+  <label class="full">Un commentaire ? (facultatif)<input class="in" name="comment" placeholder="ex. plus qu’une boîte en salle 2"></label>
+  <p class="full muted" style="font-size:12.5px;margin:0">L’assistante est prévenue sur son tableau de bord.</p></form>`,`<button class="btn" data-x>Annuler</button><button class="btn primary" data-csok="manque">Prévenir l’assistante</button>`);
+  $('#layer').onclick=csLayer}
+async function csLayer(e){const t=e.target;if(t.closest('[data-x]')){closeLayer();return}
+  const ok=t.closest('[data-csok]');if(!ok)return;const k=ok.dataset.csok;const form=$('#layer form');if(!form)return;
+  if(k==='manque'){const o=formData(form);const p=S.cs.items[form.dataset.csp];if(!p)return;const id='d'+Date.now().toString(36);const me=S.equipe[meId()];
+    const doc={produit:p.id,nomProduit:p.nom,comment:o.comment||'',nom:me?[me.prenom,me.nom].filter(Boolean).join(' '):(S.me?.name||''),uid:S.uid||null,cree:new Date().toISOString(),statut:'ouverte'};
+    S.cs.dem[id]=Object.assign({id},doc);closeLayer();render();write('consodem/'+id,()=>S.db.doc('consodem/'+id).set(doc),'demande de consommable');toast('C’est noté, l’assistante est prévenue.');return}
+  if(k==='del'){const id=form.dataset.csid;if(!await confirmBox('Supprimer ce produit ?','Il disparaîtra de la liste des consommables.','Supprimer',1))return;delete S.cs.items[id];closeLayer();render();write('conso/'+id,()=>S.db.doc('conso/'+id).delete(),'consommable');return}
+  if(!form.reportValidity())return;const o=formData(form);const id=form.dataset.csid||('c'+Date.now().toString(36));
+  const doc=Object.assign({},S.cs.items[id]||{},{nom:o.nom,famille:o.famille||'Autre',prix:o.prix===''?'':num(o.prix),frequence:+o.frequence||0,derniereCommande:o.derniereCommande||'',lien:o.lien||'',fournisseur:o.fournisseur||'',note:o.note||'',maj:new Date().toISOString()});delete doc.id;
+  S.cs.items[id]=Object.assign({id},doc);closeLayer();render();write('conso/'+id,()=>S.db.doc('conso/'+id).set(doc),'consommable');toast('Produit enregistré.')}
+document.getElementById('main').addEventListener('click',async e=>{const b=e.target.closest('[data-cs]');if(!b)return;const k=b.dataset.cs,id=b.dataset.id;
+  if(k==='new'){csForm();return}
+  if(k==='edit'){const p=S.cs.items[id];if(p)csForm(p);return}
+  if(k==='manque'){const p=S.cs.items[id];if(p)csManqueForm(p);return}
+  if(k==='cmd'||k==='cmdp'){const t=today();const dems=k==='cmd'?[S.cs.dem[id]].filter(Boolean):csOpen().filter(d=>d.produit===id);const pid=k==='cmd'?(dems[0]||{}).produit:id;
+    for(const d of dems){d.statut='commandee';d.commandeLe=t;d.commandePar=S.uid||null;const doc=Object.assign({},d);delete doc.id;write('consodem/'+d.id,()=>S.db.doc('consodem/'+d.id).set(doc),'demande de consommable')}
+    const p=S.cs.items[pid];if(p){p.derniereCommande=t;write('conso/'+pid,()=>S.db.doc('conso/'+pid).update({derniereCommande:t}),'consommable')}
+    render();toast('Commande notée.');return}
+});
 /* ========================= STAFFS ========================= */
 const ST_JOURS=[[1,'lundi'],[2,'mardi'],[3,'mercredi'],[4,'jeudi'],[5,'vendredi']];
 const ST_RANGS=[[1,'1er'],[2,'2e'],[3,'3e'],[4,'4e'],[-1,'dernier']];
