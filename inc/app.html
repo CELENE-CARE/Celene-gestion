@@ -224,6 +224,11 @@ table.grid tfoot th{font-size:11.5px;color:var(--muted);font-weight:500;text-ali
 #helpfab .hp>*:not(b.t){margin:0 0 8px!important;padding:0!important;border:0!important;background:none!important;font-size:12.5px!important;color:var(--ink2)!important}
 #helpfab .hp *::before{display:none!important}#helpfab:hover .hp,#helpfab:focus-within .hp,#helpfab.open .hp{display:block}
 @media print{#helpfab{display:none}}
+.dsp td.dsp-l{background:var(--sage-soft)}.dsp-free{font-weight:600;color:var(--sage);font-size:12.5px}.dsp-ev{font-size:11px;color:var(--peach-deep);margin-top:2px;line-height:1.3}.dsp tr.dsp-end td,.dsp tr.dsp-end th{border-bottom:2px solid var(--line)}
+.wkbar{display:inline-flex;align-items:center;gap:10px;margin-top:6px}.wkbar b{font-weight:600;color:var(--ink);min-width:250px;text-align:center}
+table.fixedgrid{table-layout:fixed;width:100%}table.fixedgrid th.corner{width:104px}table.fixedgrid td.cell{height:72px;min-width:0;overflow:hidden}
+table.fixedgrid td.cell .chip{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0 auto 3px}table.fixedgrid td.cell .chip i{display:inline-block;margin-right:5px;vertical-align:middle}
+table.dsp{table-layout:fixed;width:100%}table.dsp th:first-child{width:104px}table.dsp td{height:64px;overflow:hidden}
 .chip.chk{font-style:italic;box-shadow:0 0 0 1.5px var(--danger) inset}
 .chip.conflict{box-shadow:inset 0 0 0 1.5px var(--danger)}
 .chip.sel{outline:2px solid var(--ink);outline-offset:1px}
@@ -819,9 +824,25 @@ function habCell(hab,d,s,P,hits){if(!hab)return'';const o=hab.reg[d.id+'_'+s.id]
   return`${hits.length?'':`<span class="chip c-${P.categorie||'autre'}" title="Présente ${o.n} semaine${o.n>1?'s':''} sur ${hab.nb} sur ce créneau"><i></i>Présente</span>`}<div class="muted" style="font-size:11px;line-height:1.3;margin-top:2px">(${esc(roomsJoin(ids))})</div>`}
 function habResume(hab){const C=cfg();const parts=C.jours.map(d=>{const cs=C.creneaux.filter(s=>hab.reg[d.id+'_'+s.id]);if(!cs.length)return'';return d.label.toLowerCase()+(cs.length===C.creneaux.length?'':' '+cs.map(s=>s.label.toLowerCase()).join(', '))}).filter(Boolean);
   return parts.length?`présente habituellement le ${parts.join(', le ')} <span class="muted">(d'après les ${hab.nb} semaines autour d'aujourd'hui, quelle que soit la salle)</span>`:`pas de jour régulier sur les ${hab.nb} dernières semaines`}
-function pvModes(team){return [['global','Par semaine'],['salle','Par salle'],['membre','Par personne']].concat(team?[]:[['libres','Créneaux libres'],['secr','Secrétariat']])}
+/* Disponibilités : semaine type salle par salle, avec ce qui change à venir (arrivées, départs, changements de présence) */
+function vDispo(){const C=cfg();const t=today();if(!S.planning||!S.planning.type)return pageHead('Planning des salles')+'<div class="skel">Chargement…</div>';
+  const rooms=C.salles.filter(r=>r.type!=='accueil');
+  const sw=`<div class="toolbar"><div class="seg">${pvModes(false).map(([k,l])=>`<button class="${S.pv.mode===k?'on':''}" data-pvmode="${k}">${l}</button>`).join('')}</div></div>`;
+  const occAt=(k,d)=>{const c=typeCells(typeVerOn(d));return[...new Set((c[k]||[]).filter(isTit).map(e=>e.replace(/\?$/,'')))].filter(id=>{const p=S.equipe[id]||{};return p.actif!==false&&(!p.dateEntree||p.dateEntree<=d)&&(!p.dateSortie||p.dateSortie>d)}).sort()};
+  const evts=k=>{const ds=new Set(typeVers().filter(v=>v>t));typeVers().forEach(v=>{const c=typeCells(v);(c[k]||[]).filter(isTit).forEach(e=>{const p=S.equipe[e.replace(/\?$/,'')]||{};if(p.dateEntree>t)ds.add(p.dateEntree);if(p.dateSortie>t)ds.add(p.dateSortie)})});
+    let prev=occAt(k,t);const out=[];[...ds].sort().forEach(d=>{const o=occAt(k,d);if(o.join()!==prev.join()){out.push({d,o});prev=o}});return out};
+  const nm=id=>(S.equipe[id]||{}).prenom||pName(id);
+  const cellH=(d,s,r)=>{const k=key(d.id,s.id,r.id);const now=occAt(k,t);const ev=evts(k).slice(0,2);
+    const head=now.length?now.map(id=>{const p=person(id);return`<span class="chip c-${p.cat}" style="margin:0 auto 3px;width:fit-content"><i></i>${esc(nm(id))}</span>`}).join(''):'<span class="dsp-free">Libre</span>';
+    const fut=ev.map(e=>`<div class="dsp-ev">${e.o.length?'pris':'libre'} dès le ${esc(frD(e.d,{day:'numeric',month:'short'}))}${e.o.length?' ('+esc(e.o.map(nm).join(', '))+')':''}</div>`).join('');
+    return`<td class="${now.length?'':'dsp-l'}" style="text-align:center;vertical-align:middle">${head}${fut}</td>`};
+  const free=C.jours.reduce((n,d)=>n+C.creneaux.reduce((m,s)=>m+rooms.filter(r=>!occAt(key(d.id,s.id,r.id),t).length).length,0),0);
+  const tbl=`<div class="tablewrap" style="max-height:none"><table class="data dsp"><thead><tr><th></th>${rooms.map(r=>`<th style="text-align:center">${esc(r.nom)}${r.sous?`<div class="muted" style="font-size:11px;font-weight:400">${esc(r.sous)}</div>`:''}</th>`).join('')}</tr></thead><tbody>${C.jours.map(d=>C.creneaux.map((s,i)=>`<tr${i===C.creneaux.length-1?' class="dsp-end"':''}><th scope="row" style="white-space:nowrap">${i===0?`<b>${esc(d.label)}</b><br>`:''}<span class="muted" style="font-weight:400">${esc(s.label)}</span></th>${rooms.map(r=>cellH(d,s,r)).join('')}</tr>`).join('')).join('')}</tbody></table></div>`;
+  return pageHead('Planning des salles','Disponibilités : la semaine type, salle par salle, avec ce qui va changer')+sw+`<div class="kpis" style="margin-bottom:14px"><div class="kpi"><div class="l">Demi-journées libres aujourd’hui</div><div class="v">${free}</div><div class="s">sur ${rooms.length*C.jours.length*C.creneaux.length} (hors accueil)</div></div></div>`+tbl+`<p class="muted help">Chaque case montre qui occupe la salle aujourd’hui dans la semaine type, ou « Libre ». En dessous, ce qui va changer, d’après les fiches Équipe (présences, dates d’arrivée et de départ) : « pris dès le … » ou « libre dès le … ». Pratique pour dire à une candidate quelles salles sont disponibles, et à partir de quand.</p>`}
+function pvModes(team){return [['global','Par semaine'],['salle','Par salle'],['membre','Par personne']].concat(team?[]:[['dispo','Disponibilités'],['secr','Secrétariat']])}
 function vPlanning(){
-  if(S.pv.mode==='agenda')S.pv.mode='global';
+  if(S.pv.mode==='agenda'||S.pv.mode==='libres')S.pv.mode='global';
+  if(!isTeamR()&&S.pv.mode==='dispo')return vDispo();
   if(!isTeamR()&&['secr'].includes(S.pv.mode)){ensureTeam();if(typeof ensureRemp==='function')ensureRemp();
     const sw=`<div class="toolbar"><div class="seg">${pvModes(false).map(([k,l])=>`<button class="${S.pv.mode===k?'on':''}" data-pvmode="${k}">${l}</button>`).join('')}</div></div>`;
     return vAgenda('',S.pv.mode==='secr'?'acc':'',pageHead('Planning des salles',S.pv.mode==='secr'?'Qui est à l’accueil, jour par jour':'Qui est là, jour par jour (absences et remplacements compris)')+sw)}
@@ -829,8 +850,8 @@ function vPlanning(){
   /* Planning en lecture seule : tout passe par Équipe (fiches, présence par période, occupations ponctuelles, absences) */
   const edit=false;const own=w!=='type'&&!!S.planning[w];
   const hl=S.highlight||(isTeamR()?(S.roles[S.uid]?.equipeId||S.moi||''):'');
-  let head=pageHead('Planning des salles',`${esc(weekLabel(w))}${w!=='type'?(own?' · <span class="badge acc">Semaine ajustée</span>':' · <span class="badge">Identique à la semaine type</span>'):(curTV()===typeVerOn(today())?' · <span class="badge slate">Modèle appliqué chaque semaine · en cours</span>':' · <span class="badge acc">'+esc(tvLabel(curTV()))+'</span>')}`,
-    `<div class="weeknav"><button class="btn sm ${w==='type'?'primary':''}" data-act="week-type">Semaine type</button><button class="btn sm ghost" data-act="week-prev" title="Semaine précédente">‹</button><button class="btn sm ${w!=='type'?'':'ghost'}" data-act="week-now">${w==='type'?'Semaines datées':frD(w,{day:'numeric',month:'short'})}</button><button class="btn sm ghost" data-act="week-next" title="Semaine suivante">›</button></div>`);
+  const isNow=w==='type'||w===mondayOf(new Date());
+  let head=pageHead('Planning des salles',`<span class="wkbar"><button class="btn sm" data-act="week-prev" title="Semaine précédente" aria-label="Semaine précédente">‹</button><b>${esc(weekLabel(w==='type'?mondayOf(new Date()):w))}</b><button class="btn sm" data-act="week-next" title="Semaine suivante" aria-label="Semaine suivante">›</button>${isNow?'<span class="badge slate">Cette semaine</span>':'<button class="btn sm ghost" data-act="week-now">Revenir à cette semaine</button>'}</span>`);
   if(notReady(['config','equipe','ptype']))return head+'<div class="skel">Chargement du planning…</div>';
   if(w==='type'&&typeVers().length){const now=typeVerOn(today());const cv=curTV();const all=['',...typeVers()];
     head+=`<div class="tv-bar"><span class="muted">Périodes (changements définitifs de salle ou de créneau) :</span><select class="in" data-act="tv-pick" style="width:auto;max-width:330px;flex:none;padding:5px 28px 5px 10px;font-size:12.5px">${all.map(v=>`<option value="${v||'base'}" ${v===cv?'selected':''}>${esc(tvLabel(v))}${v===now?' · en cours':(v||'')<now?' · passée':' · à venir'}</option>`).join('')}</select>${cv!==now?`<button class="btn sm primary" data-act="tv-sel" data-id="${now||'base'}">Revenir à la période en cours</button>`:''}</div>`}
@@ -866,7 +887,7 @@ function vPlanning(){
     const R=C.salles;
     g=`<div class="rooms">${C.jours.map((d,i)=>{let oc=0,tt=0;C.creneaux.forEach(s=>{const b=st.byDS[d.id+'_'+s.id]||[0,0];oc+=b[0];tt+=b[1]});
       return`<div><div class="rh"><h3>${esc(d.label)}</h3>${w!=='type'?`<span class="muted">${frD(addDays(w,i),{day:'numeric',month:'long',year:'numeric'})}</span>`:''}${team?'':`<span class="badge acc" style="margin-left:auto">${oc} / ${tt} demi-journées occupées</span>`}</div>
-      <div class="gridwrap"><table class="grid tr" style="min-width:${156+R.length*100}px"><thead><tr><th class="corner"></th>${R.map((r,j)=>`<th class="rm ${j===R.length-1?'last':''}" style="padding-top:12px" title="${esc(r.sous||'')}">${esc(r.nom)}${r.sous?`<small>${esc(r.sous)}</small>`:''}</th>`).join('')}</tr></thead>
+      <div class="gridwrap"><table class="grid tr fixedgrid"><thead><tr><th class="corner"></th>${R.map((r,j)=>`<th class="rm ${j===R.length-1?'last':''}" style="padding-top:12px" title="${esc(r.sous||'')}">${esc(r.nom)}${r.sous?`<small>${esc(r.sous)}</small>`:''}</th>`).join('')}</tr></thead>
       <tbody>${C.creneaux.map(s=>`<tr><th class="room"><b>${esc(s.label)}</b><small>${esc(s.horaire||'')}</small></th>${R.map((r,j)=>cellTd(d,s,r,j===R.length-1?'last':'')).join('')}</tr>`).join('')}</tbody></table></div></div>`}).join('')}</div>`;
   }
   // (ancienne grille salles en lignes remplacée ci-dessous)
@@ -921,6 +942,8 @@ function vPlanning(){
     const hint=edit&&S.msel?`<div class="selbar"><span>${S.msel.k?'Créneau sélectionné : cliquez un autre créneau pour le déplacer':'Salle sélectionnée : cliquez les créneaux à remplir'}</span><button class="btn" data-act="m-desel" style="margin-left:auto">Terminer (Échap)</button></div>`:'';
     return head+dbBanner()+kp+(mp?`<div class="plan-layout"><div>${switcher}${hint}${g}</div>${mp}</div>`:switcher+g);
   }
+  if(!edit){const hs=`<select class="in" data-act="highlight" style="max-width:260px"><option value="">Surligner une personne…</option>${eqList.map(p=>`<option value="${p.id}" ${hl===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select>`;
+    return head+dbBanner()+kp+`<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${switcher}</div>${pv.mode==='global'?hs:''}</div>${selbar}${g}${pv.mode==='global'?vh:''}${wact}`}
   return head+dbBanner()+kp+`<div class="plan-layout"><div>${switcher}${selbar}${g}${pv.mode==='global'?vh:''}${wact}</div>${pal}</div>`;
 }
 function abbr(m){if(!m)return'';const a={'Médecin généraliste':'MG','Gynécologue médical':'Gynéco','Gynécologue obstétrique':'Gynéco-obs.','Ostéopathe':'Ostéo','Kinésithérapeute':'Kiné','Psychologue':'Psy','Diététicienne':'Diét.','Infirmière coordinatrice':'IDE','Coach sportif':'Coach','Oncologue':'Onco','Endocrinologue':'Endoc.','Sage-femme':'SF','Médecin nutritionniste':'Nutri','Accueil':'','À préciser':'?'};return a[m]??m.split(' ')[0]}
@@ -2525,7 +2548,7 @@ async function onLayerClick(e){
     if(act==='aff-add'){const L2=document.getElementById.bind(document);const slots=[...document.querySelectorAll('#aff-grid input[data-slot]:checked')].map(x=>x.dataset.slot);if(!slots.length){toast('Cochez au moins une demi-journée.',1);return}const a={salle:L2('aff-salle').value,slots,du:L2('aff-du').value,au:L2('aff-au').value};if(a.du&&a.au&&a.au<a.du){toast('La date de fin est avant la date de début.',1);return}Object.keys(a).forEach(k=>{if(!a[k]&&k!=='salle')delete a[k]});L.push(a)}
     else L.splice(+a.dataset.i,1);
     p.affect=L;openEq(id);render();write('equipe/'+id,()=>S.db.doc('equipe/'+id).update({affect:L}),'équipe');return}
-  if(act==='aff-plan'){closeLayer();S.pv.mode='membre';S.pv.membre=id;S.week='type';S.sel=null;S.msel=null;if(typeof subWeek==='function')subWeek();go('planning');return}
+  if(act==='aff-plan'){closeLayer();S.pv.mode='membre';S.pv.membre=id;S.week=mondayOf(new Date());S.sel=null;S.msel=null;if(typeof subWeek==='function')subWeek();go('planning');return}
   if(act==='eq-del'){if(await confirmBox('Supprimer cette personne ?','Ses créneaux existants resteront affichés comme « inconnu » dans le planning. Vous pouvez plutôt la rendre inactive.','Supprimer',1)){delete S.equipe[id];render();write('equipe/'+id,()=>S.db.doc('equipe/'+id).delete(),'équipe')}}
   if(act==='rec-del'){if(await confirmBox('Supprimer ce profil ?','Le profil et ses notes seront définitivement supprimés.','Supprimer',1)){delete S.recrutement[id];render();write('recrutement/'+id,()=>S.db.doc('recrutement/'+id).delete(),'recrutement')}}
   if(act==='bc-catdel'){bcDelCat(a.dataset.k);return}
@@ -2584,7 +2607,7 @@ M.addEventListener('click',async e=>{
       case'tv-new':{let d=await dateBox('Nouvelle semaine type','À partir de quelle semaine s\'applique-t-elle ? (elle commence le lundi de la semaine choisie) Elle part d\'une copie de la semaine type en vigueur à cette date : vous n\'aurez qu\'à déplacer ce qui change. Les semaines déjà ajustées à la main ne changent pas.','Créer');if(!d)break;d=mondayOf(d);if(typeVers().includes(d)){S.typeVer=d;render();break}
         const T=JSON.parse(JSON.stringify(S.planning.type||{}));setTypeCells(T,d,JSON.parse(JSON.stringify(typeCells(typeVerOn(d)))));S.typeVer=d;await saveType(T);toast('Semaine type créée '+tvLabel(d).toLowerCase()+'.');break}
       case'tv-del':{const v=curTV();if(!v)break;if(await confirmBox('Supprimer cette semaine type ?',tvLabel(v)+' : les semaines concernées reprendront la semaine type précédente.','Supprimer',1)){const T=JSON.parse(JSON.stringify(S.planning.type||{}));delete T.versions[v];S.typeVer='';await saveType(T)}break}
-      case'week-now':if(S.week==='type'){S.week=mondayOf(new Date());subWeek();render()}break;
+      case'week-now':S.week=mondayOf(new Date());S.sel=null;subWeek();render();break;
       case'week-prev':case'week-next':{const base=S.week==='type'?mondayOf(new Date()):S.week;S.week=S.week==='type'?base:addDays(base,act==='week-prev'?-7:7);S.sel=null;subWeek();render();break}
       case'week-reset':if(await confirmBox('Revenir à la semaine type ?','Les ajustements faits sur cette semaine seront effacés.','Revenir à la semaine type',1)){const w=S.week;S.planning[w]=null;render();write('planning/'+w,()=>S.db.doc('planning/'+w).delete(),'planning')}break;
       case'week-astype':if(await confirmBox('Remplacer la semaine type ?','La semaine type prendra la répartition de cette semaine. Les semaines déjà ajustées ne changent pas.','Remplacer')){const cells=JSON.parse(JSON.stringify(cellsFor(S.week)));const T=JSON.parse(JSON.stringify(S.planning.type||{}));setTypeCells(T,typeVerOn(S.week),cells);saveType(T)}break;
