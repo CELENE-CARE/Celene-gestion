@@ -124,6 +124,38 @@ try {
       }
       out(['ok' => true]);
 
+    /* Comptes créés d'un coup à partir des fiches Équipe, SANS envoyer d'e-mail (invitation envoyée plus tard depuis Mon compte). */
+    case 'comptes_equipe':
+      if ($WLVL < LEVELS['admin']) fail('not_granted', 403);
+      $valid = array_column(all_centres(), 'id');
+      $res = ['crees' => [], 'relies' => [], 'deja' => [], 'erreurs' => []];
+      foreach (array_slice((array)($in->items ?? []), 0, 300) as $it) {
+        $email = mb_strtolower(trim((string)($it->email ?? ''))); $nom = trim((string)($it->nom ?? ''));
+        $role = (string)($it->role ?? 'equipe'); $eq = (string)($it->equipeId ?? '');
+        if (!in_array($role, ['equipe', 'infirmiere', 'assistante', 'remplacante'], true)) $role = 'equipe';
+        $niv = in_array($role, ['assistante', 'remplacante'], true) ? 'interact' : 'view';
+        if (!$nom || !filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[\w-]{1,80}$/', $eq)) { $res['erreurs'][] = $nom ?: $email; continue; }
+        $st = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE email = ?'); $st->execute([$email]); $u = $st->fetch();
+        $path = null;
+        if ($u) {
+          $path = 'roles/u' . $u['id'];
+          $st = db()->prepare('SELECT data FROM ' . t('docs') . ' WHERE path = ?'); $st->execute([$path]);
+          $d = json_decode((string)$st->fetchColumn(), true); if (!is_array($d)) $d = [];
+          if (!empty($d['equipeId'])) { $res['deja'][] = $nom; continue; }
+          $d['equipeId'] = $eq; $res['relies'][] = $nom;
+        } else {
+          db()->prepare('INSERT INTO ' . t('users') . ' (email, nom, mdp, niveau, actif, cree) VALUES (?, ?, ?, ?, 1, NOW())')->execute([$email, $nom, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), $niv]);
+          $id = (int)db()->lastInsertId();
+          $pick = array_values(array_intersect($valid, array_map('strval', (array)($it->centres ?? []))));
+          if (!$pick) $pick = $valid;
+          foreach ($pick as $cid) db()->prepare('INSERT INTO ' . t('user_centres') . ' (user_id, centre_id) VALUES (?, ?)')->execute([$id, $cid]);
+          $path = 'roles/u' . $id; $d = ['role' => $role, 'equipeId' => $eq]; $res['crees'][] = $nom;
+        }
+        db()->prepare('INSERT INTO ' . t('docs') . ' (path, parent, data, maj, par) VALUES (?, ?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE data = VALUES(data), maj = NOW(), par = VALUES(par)')
+          ->execute([$path, 'roles', json_encode($d, JSON_UNESCAPED_UNICODE), $UID]);
+      }
+      out($res);
+
     case 'associes':
       if ($LVL < LEVELS['interact']) fail('permission_denied', 403);
       $st = db()->query("SELECT id, nom FROM " . t('users') . " WHERE actif = 1 AND niveau = 'admin' ORDER BY nom");
