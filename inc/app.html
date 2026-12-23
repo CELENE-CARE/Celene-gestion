@@ -825,7 +825,7 @@ function vPlanning(){
     ${S.sel.from?`<button class="btn ${S.copyMode?'':'on'}" data-act="mode-move">Déplacer</button><button class="btn ${S.copyMode?'on':''}" data-act="mode-copy">Copier</button><button class="btn" data-act="toggle-prov">${S.sel.entry.endsWith('?')?'Confirmer':'Marquer « à confirmer »'}</button><button class="btn" data-act="remove-sel">Retirer du créneau</button>${!isTeamR()&&!S.sel.entry.startsWith('txt:')&&S.equipe[S.sel.entry.replace(/\?$/,'')]?'<button class="btn" data-act="sel-abs">Absence / vacances</button>':''}`:''}
     <button class="btn" data-act="desel" style="margin-left:auto">Terminer (Échap)</button></div>`}
   else if(edit){selbar=`<div class="muted" style="font-size:12.5px;margin-bottom:12px">Cliquez sur un nom puis sur un créneau pour le déplacer · glissez-déposez (Alt pour copier) · double-clic pour « à confirmer » · cliquez un nom puis la croix × (ou touche Suppr) pour retirer.</div>`}
-  else if(canEditUI()&&!team){selbar=`<div class="note" style="font-size:12.5px;margin-bottom:12px">Le planning se remplit tout seul depuis <a href="#equipe">Équipe</a> : salle et jours dans la fiche (« Présence par période »), changement ponctuel dans « Occupations ponctuelles », congés et absences dans « Absences &amp; congés » (par la praticienne elle-même ou le secrétariat).</div>`}
+  else if(canEditUI()&&!team){selbar=`<div class="note" style="font-size:12.5px;margin-bottom:12px">Le planning se remplit tout seul depuis <a href="#equipe">Équipe</a> : salle et jours dans la fiche (« Présence »), changement de quelques jours dans « Exception ponctuelle », congés et absences dans « Absences &amp; congés » (par la praticienne elle-même ou le secrétariat).</div>`}
   // grille
   let g=`<div class="gridwrap"><table class="grid"><thead><tr><th class="corner" rowspan="2"></th>${C.jours.map((d,i)=>`<th class="day" colspan="${C.creneaux.length}">${d.label}${w!=='type'?`<span>${frD(addDays(w,i),{day:'numeric',month:'short'})}</span>`:''}</th>`).join('')}</tr>
   <tr>${C.jours.map(()=>C.creneaux.map((s,i)=>`<th class="slot ${i===C.creneaux.length-1?'pm':''}" title="${esc(s.horaire||'')}">${esc(s.label)}</th>`).join('')).join('')}</tr></thead><tbody>`;
@@ -951,7 +951,7 @@ function mPlace(ds,opt){ // opt: {fromK} déplacer ; {room} affecter une salle
 /* Semaine type : les personnes qui ont une fiche Équipe se gèrent depuis leur fiche (une seule porte d'entrée) */
 function isTypeLocked(entry){if(S.week!=='type'||!entry)return false;const id=String(entry).replace(/\?$/,'');return !id.startsWith('txt:')&&!!S.equipe[id]}
 function typeLocked(entry){if(!isTypeLocked(entry))return false;const id=String(entry).replace(/\?$/,'');
-  toast('Pour '+pName(id)+', la semaine type se modifie dans sa fiche Équipe (« Présence par période »).');try{openEq(id)}catch(e){}return true}
+  toast('Pour '+pName(id)+', la semaine type se modifie dans sa fiche Équipe (« Présence » › Déclarer une modification).');try{openEq(id)}catch(e){}return true}
 function mRemove(k){const id=S.pv.membre;if(!id||!k)return;S.msel=null;removeAsk(k,id,()=>{const arr=(cellsFor(S.week)[k]||[]).filter(x=>x.replace(/\?$/,'')!==id);applyCells({[k]:arr})})}
 /* Retirer : seulement ici, ou ici et toutes les semaines / périodes qui suivent (comme sur Doctolib) */
 async function removeAsk(k,ent,doThis){const w=S.week;const id=ent.replace(/\?$/,'');const same=e=>e.replace(/\?$/,'')===id;
@@ -1254,21 +1254,26 @@ function vEquipeAnnuaire(bar){
   const jours=st.jours.length?st.jours.join(', '):jc.length?jc.join(', '):'';const salles=st.salles.length?st.salles:(sh?[sh.nom]:[]);
   return`<td>${jours?esc(jours):'<span class="muted">—</span>'}</td><td>${salles.length?'<b>'+esc(salles.join(', '))+'</b>':'<span class="muted">—</span>'}</td>`})()}${edit?`<td><button class="btn sm ${p.actif===false?'':'primary'}" data-eqact="${p.id}" title="${p.actif===false?'Inactif : masqué du planning des salles. Cliquez pour réactiver.':'Actif : visible dans le planning des salles. Cliquez pour masquer.'}">${p.actif===false?'Inactif':'Actif'}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
-/* Présence par période : saisie dans la fiche, recopiée dans les semaines types datées du planning des salles */
-function perSection(id){const C=cfg();const p=S.equipe[id]||{};const L=(p.periodes||[]).slice().sort((a,b)=>a.du<b.du?-1:1);const last=L[L.length-1];
-  const sug=last&&last.au?addDays(last.au,1):'';const pre=last||{};const fin=last&&!last.au;
-  return`<div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
-  <h3 style="font-family:var(--serif);font-weight:500;text-transform:uppercase;font-size:13px;margin:0 0 6px">Présence par période</h3>
-  <p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.5">Salle et demi-journées, du … au …. Sans date de fin, c'est valable sans limite. Le planning des salles se met à jour tout seul.<br><b>Seulement pour un changement définitif</b> (nouvelle salle, nouveau créneau). Les congés et absences se déclarent dans « Absences &amp; congés » : ils ne changent pas la semaine type.</p>
-  ${L.length?`<div class="card" style="margin-bottom:12px">${L.map(a=>{const i=(p.periodes||[]).indexOf(a);return`<div class="rp-row" style="grid-template-columns:1fr auto"><span>${esc(affLabel(a))}${a.au?'':' <span class="badge slate">sans fin</span>'}</span><button class="btn sm ghost danger" data-act="per-del" data-id="${id}" data-i="${i}">Retirer</button></div>`}).join('')}</div>`:''}
-  ${fin?`<p class="muted" style="font-size:12.5px;margin:0 0 10px">Pour changer de salle ou de créneau plus tard, ajoutez une nouvelle période à partir de la date du changement : la période précédente s'arrête automatiquement la veille.</p>`:''}
-  ${sug?`<div class="note" style="margin-bottom:10px">Et à partir du ${frD(sug)} ? Remplissez la période suivante ci-dessous (salle ou créneau qui change).</div>`:''}
-  <div class="form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    <label class="full">Salle<select class="in" id="per-salle">${C.salles.map(r=>`<option value="${r.id}" ${(pre.salle||p.salleHab)===r.id?'selected':''}>${esc(salleLabel(r))}</option>`).join('')}<option value="" ${L.length&&!pre.salle?'selected':''}>Aucune salle (ne vient plus)</option></select></label>
+/* Présence : ce qui est en vigueur aujourd'hui + « Déclarer une modification » (l'ancienne présence s'arrête la veille et part dans l'historique) */
+function perSection(id){const C=cfg();const p=S.equipe[id]||{};const t=today();const all=(p.periodes||[]);const L=all.slice().sort((a,b)=>a.du<b.du?-1:1);
+  const cur=L.filter(a=>a.du<=t&&(!a.au||a.au>=t)).pop();const fut=L.filter(a=>a.du>t);const past=L.filter(a=>a.au&&a.au<t);
+  const ref=cur||fut[fut.length-1]||L[L.length-1]||{};const nxt=mondayOf(addDays(t,7));
+  const ix=a=>all.indexOf(a);const del=a=>`<button class="btn sm ghost danger" data-act="per-del" data-id="${id}" data-i="${ix(a)}">Retirer</button>`;
+  const desc=a=>a.salle?esc(affLabel({salle:a.salle,slots:a.slots}).replace(/ · toutes les semaines$/,'')):'Ne vient plus';
+  const form=`<div class="form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+    <label>À partir du <span class="muted" style="font-weight:400">(lundi de la semaine)</span><input class="in" type="date" id="per-du" value="${esc(L.length?nxt:(p.dateEntree?mondayOf(p.dateEntree):mondayOf(t)))}"></label>
+    <label>Salle<select class="in" id="per-salle">${C.salles.map(r=>`<option value="${r.id}" ${(ref.salle||p.salleHab)===r.id?'selected':''}>${esc(salleLabel(r))}</option>`).join('')}<option value="" ${L.length&&!ref.salle?'selected':''}>Aucune salle (ne vient plus)</option></select></label>
     <div class="full"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px">Demi-journées</div>
-    <div style="overflow-x:auto"><table class="data" id="per-grid" style="font-size:12.5px"><thead><tr><th></th>${C.jours.map(d=>`<th style="text-align:center;padding:6px 4px">${esc(d.label.slice(0,3))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(c=>`<tr><td style="padding:6px 8px;white-space:nowrap">${esc(c.label)}</td>${C.jours.map(d=>`<td style="text-align:center;padding:6px 4px"><input type="checkbox" data-slot="${d.id}_${c.id}" ${(pre.slots||[]).includes(d.id+'_'+c.id)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
-    <label>À partir de la semaine du <span class="muted" style="font-weight:400">(lundi)</span><input class="in" type="date" id="per-du" value="${esc(sug)}"></label><label>Jusqu'à la semaine du <span class="muted" style="font-weight:400">(vide = sans fin)</span><input class="in" type="date" id="per-au"></label>
-  </div><button class="btn sm primary" data-act="per-add" data-id="${id}" style="margin-top:10px">+ Ajouter cette période</button></div>`}
+    <div style="overflow-x:auto"><table class="data" id="per-grid" style="font-size:12.5px"><thead><tr><th></th>${C.jours.map(d=>`<th style="text-align:center;padding:6px 4px">${esc(d.label.slice(0,3))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(c=>`<tr><td style="padding:6px 8px;white-space:nowrap">${esc(c.label)}</td>${C.jours.map(d=>`<td style="text-align:center;padding:6px 4px"><input type="checkbox" data-slot="${d.id}_${c.id}" ${(ref.slots||[]).includes(d.id+'_'+c.id)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+  </div><button class="btn sm primary" data-act="per-add" data-id="${id}" style="margin-top:10px">${L.length?'Enregistrer la modification':'Enregistrer la présence'}</button>`;
+  return`<div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
+  <h3 style="font-family:var(--serif);font-weight:500;text-transform:uppercase;font-size:13px;margin:0 0 8px">Présence</h3>
+  ${cur?`<div class="card" style="margin-bottom:8px;padding:12px 14px"><div style="font-weight:600">${desc(cur)}</div><div class="muted" style="font-size:12px;margin-top:2px">Depuis le ${frD(cur.du)}${cur.au?' · jusqu\'au '+frD(cur.au):' · sans date de fin'}</div></div>`:L.length?'':`<p class="muted" style="font-size:12.5px;margin:0 0 6px">Pas encore de présence. Indiquez sa salle et ses demi-journées : le planning des salles se remplit tout seul.</p>`}
+  ${fut.map(a=>`<div class="rp-row" style="grid-template-columns:1fr auto;margin-bottom:6px"><span><span class="badge slate">À partir du ${frD(a.du)}</span> ${desc(a)}</span>${del(a)}</div>`).join('')}
+  ${L.length?`<details style="margin-top:6px"><summary class="btn sm" style="display:inline-flex;list-style:none;cursor:pointer">Déclarer une modification</summary>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0;line-height:1.5">Seulement pour un changement définitif (nouvelle salle, autres jours). La présence actuelle s'arrête la veille et part dans l'historique. Les congés et absences, eux, se déclarent dans « Absences &amp; congés ».</p>${form}</details>`:form}
+  ${past.length?`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Historique (${past.length})</summary><div style="margin-top:6px">${past.slice().reverse().map(a=>`<div class="rp-row" style="grid-template-columns:1fr auto;font-size:12.5px"><span class="muted">Du ${frD(a.du)} au ${frD(a.au)} · ${desc(a)}</span>${del(a)}</div>`).join('')}</div></details>`:''}
+  </div>`}
 /* Semaines ajustées à la main (cette semaine et les suivantes) : on y reporte la nouvelle place de la personne */
 async function resyncOwnWeeks(pid){const now=mondayOf(new Date());for(const w of Object.keys(S.planning).filter(w=>w!=='type'&&w>=now&&S.planning[w]&&S.planning[w].cells)){
   const own=JSON.parse(JSON.stringify(S.planning[w].cells));const tw=typeForWeek(w);let ch=false;const same=e=>e.replace(/\?$/,'')===pid;
@@ -1307,8 +1312,7 @@ function syncPeriodes(pid){const p=S.equipe[pid];if(!p||!S.db)return;const PS=(p
     T.versions[v].cells=cells;if(ks.length)added[v]=ks});
   p.perAdd=added;delete p.perVers;write('equipe/'+pid,()=>S.db.doc('equipe/'+pid).update({perAdd:added}),'équipe');return saveType(T).then(()=>resyncOwnWeeks(pid))}
 function affSection(id){const C=cfg();const p=S.equipe[id]||{};const L=p.affect||[];const sl=semType(id);
-  return`<div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
-  <h3 style="font-family:var(--serif);font-weight:500;text-transform:uppercase;font-size:13px;margin:0 0 6px">Occupations ponctuelles</h3>
+  return`<details style="border-top:1px solid var(--line);margin-top:22px;padding-top:14px"${L.length?' open':''}><summary class="muted" style="cursor:pointer;font-size:12.5px">Exception ponctuelle${L.length?' ('+L.length+')':''} <span style="font-weight:400">— rare : une autre salle pendant quelques jours</span></summary><div style="margin-top:10px">
   <p class="muted" style="font-size:12.5px;margin:0 0 10px;line-height:1.5">Pour une période, la personne occupe une autre salle (ou ne vient pas) à ce moment-là. Le planning des semaines datées en tient compte automatiquement.</p>
   ${L.length?`<div class="card" style="margin-bottom:12px">${L.map((a,i)=>`<div class="rp-row" style="grid-template-columns:1fr auto"><span>${esc(affLabel(a))}</span><button class="btn sm ghost danger" data-act="aff-del" data-id="${id}" data-i="${i}">Retirer</button></div>`).join('')}</div>`:''}
   <div class="form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -1316,7 +1320,7 @@ function affSection(id){const C=cfg();const p=S.equipe[id]||{};const L=p.affect|
     <div class="full"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px">Demi-journées concernées <span class="muted" style="font-weight:400">(cochez celles qui changent)</span></div>
     <div style="overflow-x:auto"><table class="data" id="aff-grid" style="font-size:12.5px"><thead><tr><th></th>${C.jours.map(d=>`<th style="text-align:center;padding:6px 4px">${esc(d.label.slice(0,3))}</th>`).join('')}</tr></thead><tbody>${C.creneaux.map(c=>`<tr><td style="padding:6px 8px;white-space:nowrap">${esc(c.label)}</td>${C.jours.map(d=>{const cells=typeCells(typeVerOn(today()));const on=C.salles.some(r=>(cells[key(d.id,c.id,r.id)]||[]).some(e=>e.replace(/\?$/,'')===id));return`<td style="text-align:center;padding:6px 4px"><input type="checkbox" data-slot="${d.id}_${c.id}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>
     <label>Du <span class="muted" style="font-weight:400">(vide = dès maintenant)</span><input class="in" type="date" id="aff-du"></label><label>Au inclus <span class="muted" style="font-weight:400">(vide = sans fin)</span><input class="in" type="date" id="aff-au"></label>
-  </div><button class="btn sm primary" data-act="aff-add" data-id="${id}" style="margin-top:10px">+ Ajouter cette occupation</button></div>`}
+  </div><button class="btn sm primary" data-act="aff-add" data-id="${id}" style="margin-top:10px">+ Ajouter cette occupation</button></div></div></details>`}
 function openEq(id){
   const p=id?S.equipe[id]:{actif:true,categorie:'medical',statut:'Titulaire'};if(!p)return;
   drawer(id?[p.prenom,p.nom].filter(Boolean).join(' '):'Nouvelle personne',`<form class="form" data-form="eq" data-id="${id||''}">
@@ -2443,11 +2447,11 @@ async function onLayerClick(e){
     else L.splice(+a.dataset.i,1);
     p.remplOuv=L;openEq(id);render();write('equipe/'+id,()=>S.db.doc('equipe/'+id).update({remplOuv:L}),'équipe');toast(act==='rmp-add'?'Remplacement régulier ajouté.':'Remplacement régulier retiré.');return}
   if(act==='per-add'||act==='per-del'){const p=S.equipe[id];if(!p)return;let L=(p.periodes||[]).map(x=>Object.assign({},x));
-    if(act==='per-add'){const g=x=>document.getElementById(x);const slots=[...document.querySelectorAll('#per-grid input[data-slot]:checked')].map(x=>x.dataset.slot);const a={salle:g('per-salle').value,slots,du:g('per-du').value,au:g('per-au').value};
-      if(!a.du){toast('Indiquez la date de début.',1);return}{const d0=a.du,a0=a.au;a.du=mondayOf(a.du);if(a.au)a.au=addDays(mondayOf(a.au),6);if(a.du!==d0||(a0&&a.au!==a0))toast('Semaine type : la période est calée du lundi '+frD(a.du)+(a.au?' au dimanche '+frD(a.au):'')+'. Pour un jour isolé, utilisez « Occupations ponctuelles ».')}if(a.salle&&!slots.length){toast('Cochez au moins une demi-journée.',1);return}if(a.au&&a.au<a.du){toast('La date de fin est avant la date de début.',1);return}if(!a.au)delete a.au;
+    if(act==='per-add'){const g=x=>document.getElementById(x);const slots=[...document.querySelectorAll('#per-grid input[data-slot]:checked')].map(x=>x.dataset.slot);const a={salle:g('per-salle').value,slots,du:g('per-du').value,au:(g('per-au')||{}).value||''};
+      if(!a.du){toast('Indiquez la date de début.',1);return}{const d0=a.du,a0=a.au;a.du=mondayOf(a.du);if(a.au)a.au=addDays(mondayOf(a.au),6);if(a.du!==d0||(a0&&a.au!==a0))toast('Semaine type : la période est calée du lundi '+frD(a.du)+(a.au?' au dimanche '+frD(a.au):'')+'. Pour quelques jours seulement, utilisez « Exception ponctuelle ».')}if(a.salle&&!slots.length){toast('Cochez au moins une demi-journée.',1);return}if(a.au&&a.au<a.du){toast('La date de fin est avant la date de début.',1);return}if(!a.au)delete a.au;
       L.forEach(x=>{if(x.du<a.du&&(!x.au||x.au>=a.du))x.au=addDays(a.du,-1)});L=L.filter(x=>!(x.du>=a.du&&(!a.au||x.du<=a.au)));L.push(a);L.sort((x,y)=>x.du<y.du?-1:1)}
     else L.splice(+a.dataset.i,1);
-    p.periodes=L;openEq(id);write('equipe/'+id,()=>S.db.doc('equipe/'+id).update({periodes:L}),'équipe');await syncPeriodes(id);toast('Planning des salles mis à jour.');return}
+    p.periodes=L;openEq(id);write('equipe/'+id,()=>S.db.doc('equipe/'+id).update({periodes:L}),'équipe');await syncPeriodes(id);toast(act==='per-add'?'Présence enregistrée, planning des salles mis à jour.':'Planning des salles mis à jour.');return}
   if(act==='aff-add'||act==='aff-del'){const p=S.equipe[id];if(!p)return;let L=(p.affect||[]).slice();
     if(act==='aff-add'){const L2=document.getElementById.bind(document);const slots=[...document.querySelectorAll('#aff-grid input[data-slot]:checked')].map(x=>x.dataset.slot);if(!slots.length){toast('Cochez au moins une demi-journée.',1);return}const a={salle:L2('aff-salle').value,slots,du:L2('aff-du').value,au:L2('aff-au').value};if(a.du&&a.au&&a.au<a.du){toast('La date de fin est avant la date de début.',1);return}Object.keys(a).forEach(k=>{if(!a[k]&&k!=='salle')delete a[k]});L.push(a)}
     else L.splice(+a.dataset.i,1);
