@@ -4070,8 +4070,8 @@ const ownOn=()=>{ownLoad();return !!(S.own.list&&S.own.list.length>1)};
 const ownName=uid=>{const a=(S.own.list||[]).find(x=>x.id===uid);return a?a.nom:''};
 const ownFirst=uid=>{const n=ownName(uid);if(!n)return'';const p=n.split(/\s+/);return p[0].charAt(0).toUpperCase()+p[0].slice(1).toLowerCase()};
 /* moi = ce qui m'est attribué + ce qui n'est attribué à personne ; tous = tout ; sinon = ce qui est attribué à cette associée */
-function rxMine(x){if(!ownOn())return true;const v=S.own.vue||'moi';const r=(x&&x.resp)||'';if(v==='tous')return true;if(v==='moi')return!r||r===S.uid;return r===v}
-function ownBar(){if(!ownOn())return'';const v=S.own.vue||'moi';const others=S.own.list.filter(a=>a.id!==S.uid);
+function rxMine(x){if(role()==='investisseur'||!ownOn())return true;const v=S.own.vue||'moi';const r=(x&&x.resp)||'';if(v==='tous')return true;if(v==='moi')return!r||r===S.uid;return r===v}
+function ownBar(){if(role()==='investisseur'||!ownOn())return'';const v=S.own.vue||'moi';const others=S.own.list.filter(a=>a.id!==S.uid);
   const opts=[['moi','Mes tâches']].concat(others.map(a=>[a.id,ownFirst(a.id)])).concat([['tous','Les deux']]);
   return`<div class="own-bar"><span class="muted">Afficher</span><div class="seg">${opts.map(([k,l])=>`<button class="${v===k?'on':''}" data-ownvue="${k}">${esc(l)}</button>`).join('')}</div>${v==='moi'?'<span class="muted" style="font-size:12px">vos éléments + ceux à attribuer</span>':''}</div>`}
 function ownSel(name,cur){if(!ownOn())return'';return`<label>Suivi par<select class="in" name="${name}"><option value="">— À attribuer —</option>${S.own.list.map(a=>`<option value="${a.id}" ${cur===a.id?'selected':''}>${esc(a.nom)}</option>`).join('')}</select></label>`}
