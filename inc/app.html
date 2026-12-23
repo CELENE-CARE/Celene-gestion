@@ -851,7 +851,8 @@ function vPlanning(){
   const edit=false;const own=w!=='type'&&!!S.planning[w];
   const hl=S.highlight||(isTeamR()?(S.roles[S.uid]?.equipeId||S.moi||''):'');
   const isNow=w==='type'||w===mondayOf(new Date());
-  let head=pageHead('Planning des salles',`<span class="wkbar"><button class="btn sm" data-act="week-prev" title="Semaine précédente" aria-label="Semaine précédente">‹</button><b>${esc(weekLabel(w==='type'?mondayOf(new Date()):w))}</b><button class="btn sm" data-act="week-next" title="Semaine suivante" aria-label="Semaine suivante">›</button>${isNow?'<span class="badge slate">Cette semaine</span>':'<button class="btn sm ghost" data-act="week-now">Revenir à cette semaine</button>'}</span>`);
+  const wkbar=`<div style="margin:4px 0 14px"><span class="wkbar"><button class="btn sm" data-act="week-prev" title="Semaine précédente" aria-label="Semaine précédente">‹</button><b>${esc(weekLabel(w==='type'?mondayOf(new Date()):w))}</b><button class="btn sm" data-act="week-next" title="Semaine suivante" aria-label="Semaine suivante">›</button>${isNow?'<span class="badge slate">Cette semaine</span>':'<button class="btn sm ghost" data-act="week-now">Revenir à cette semaine</button>'}</span></div>`;
+  let head=pageHead('Planning des salles');
   if(notReady(['config','equipe','ptype']))return head+'<div class="skel">Chargement du planning…</div>';
   if(w==='type'&&typeVers().length){const now=typeVerOn(today());const cv=curTV();const all=['',...typeVers()];
     head+=`<div class="tv-bar"><span class="muted">Périodes (changements définitifs de salle ou de créneau) :</span><select class="in" data-act="tv-pick" style="width:auto;max-width:330px;flex:none;padding:5px 28px 5px 10px;font-size:12.5px">${all.map(v=>`<option value="${v||'base'}" ${v===cv?'selected':''}>${esc(tvLabel(v))}${v===now?' · en cours':(v||'')<now?' · passée':' · à venir'}</option>`).join('')}</select>${cv!==now?`<button class="btn sm primary" data-act="tv-sel" data-id="${now||'base'}">Revenir à la période en cours</button>`:''}</div>`}
@@ -931,7 +932,7 @@ function vPlanning(){
     if(role()==='equipe'){pal+=`<h3>Je suis</h3><select class="in" data-act="moi" style="width:100%"><option value="">—</option>${eqList.map(p=>`<option value="${p.id}" ${S.moi===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select><p class="muted" style="font-size:12px">Vos créneaux seront surlignés.</p>`}
   }
   pal+='</aside>';
-  if(team)return head+dbBanner()+switcher+(pv.mode==='libres'?'':g);
+  if(team)return head+dbBanner()+switcher+wkbar+(pv.mode==='libres'?'':g);
   if(pv.mode==='libres')return head+dbBanner()+kp+switcher+g;
   if(pv.mode==='membre'){
     let mp='';
@@ -940,11 +941,11 @@ function vPlanning(){
       ${ms&&ms.k?`<div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="m-prov">${(cells[ms.k]||[]).some(x=>x===pv.membre+'?')?'Confirmer':'À confirmer'}</button><button class="btn sm danger" data-act="m-del">Retirer ce créneau</button></div>`:''}
       <p class="muted" style="font-size:12px;line-height:1.5;margin:14px 0 0">Pour déplacer une demi-journée, glissez son étiquette vers un autre créneau. Pour la retirer, cliquez la croix ×. Échap pour annuler.</p></aside>`}
     const hint=edit&&S.msel?`<div class="selbar"><span>${S.msel.k?'Créneau sélectionné : cliquez un autre créneau pour le déplacer':'Salle sélectionnée : cliquez les créneaux à remplir'}</span><button class="btn" data-act="m-desel" style="margin-left:auto">Terminer (Échap)</button></div>`:'';
-    return head+dbBanner()+kp+(mp?`<div class="plan-layout"><div>${switcher}${hint}${g}</div>${mp}</div>`:switcher+g);
+    return head+dbBanner()+kp+(mp?`<div class="plan-layout"><div>${switcher}${wkbar}${hint}${g}</div>${mp}</div>`:switcher+wkbar+g);
   }
   if(!edit){const hs=`<select class="in" data-act="highlight" style="max-width:260px"><option value="">Surligner une personne…</option>${eqList.map(p=>`<option value="${p.id}" ${hl===p.id?'selected':''}>${esc([p.prenom,p.nom].filter(Boolean).join(' '))}</option>`).join('')}</select>`;
-    return head+dbBanner()+kp+`<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${switcher}</div>${pv.mode==='global'?hs:''}</div>${selbar}${g}${pv.mode==='global'?vh:''}${wact}`}
-  return head+dbBanner()+kp+`<div class="plan-layout"><div>${switcher}${selbar}${g}${pv.mode==='global'?vh:''}${wact}</div>${pal}</div>`;
+    return head+dbBanner()+kp+`<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1">${switcher}</div>${pv.mode==='global'?hs:''}</div>${wkbar}${selbar}${g}${pv.mode==='global'?vh:''}${wact}`}
+  return head+dbBanner()+kp+`<div class="plan-layout"><div>${switcher}${wkbar}${selbar}${g}${pv.mode==='global'?vh:''}${wact}</div>${pal}</div>`;
 }
 function abbr(m){if(!m)return'';const a={'Médecin généraliste':'MG','Gynécologue médical':'Gynéco','Gynécologue obstétrique':'Gynéco-obs.','Ostéopathe':'Ostéo','Kinésithérapeute':'Kiné','Psychologue':'Psy','Diététicienne':'Diét.','Infirmière coordinatrice':'IDE','Coach sportif':'Coach','Oncologue':'Onco','Endocrinologue':'Endoc.','Sage-femme':'SF','Médecin nutritionniste':'Nutri','Accueil':'','À préciser':'?'};return a[m]??m.split(' ')[0]}
 
