@@ -217,6 +217,13 @@ table.grid tfoot th{font-size:11.5px;color:var(--muted);font-weight:500;text-ali
 .chip.prov{border:1px dashed currentColor;background:var(--surface)}
 .mg{border-collapse:separate;border-spacing:2px;font-size:9.5px;color:var(--muted);line-height:1}.mg td,.mg th{padding:0;text-align:center;font-weight:500}.mg i{display:block;width:11px;height:11px;border-radius:3px;border:1px solid var(--line);background:var(--surface)}.mg i.on{background:var(--ink);border-color:var(--ink)}.mg.lg{font-size:11.5px;border-spacing:5px}.mg.lg i{width:20px;height:20px;border-radius:5px}.mg.lg th{min-width:22px}.mg td.l{padding-right:4px;text-align:left}
 .agw td:not(.agc){text-align:center}.agw td:not(.agc) .chip{width:fit-content;margin-left:auto;margin-right:auto}.agw th:not(.agc){text-align:center!important}.data .mg td,.data .mg th{padding:0 1px!important;border:0!important;background:none!important;height:auto!important;font-size:9.5px!important;color:var(--muted)!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important}.data .mg{margin:0 auto}
+#helpfab{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#helpfab>button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 16px/1 var(--sans,inherit);box-shadow:0 4px 14px rgba(0,0,0,.08);cursor:pointer}
+#helpfab .hp{display:none;max-width:380px;max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:12.5px;line-height:1.55}
+#helpfab .hp b.t{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+#helpfab .hp>*:not(b.t){margin:0 0 8px!important;padding:0!important;border:0!important;background:none!important;font-size:12.5px!important;color:var(--ink2)!important}
+#helpfab .hp *::before{display:none!important}#helpfab:hover .hp,#helpfab:focus-within .hp,#helpfab.open .hp{display:block}
+@media print{#helpfab{display:none}}
 .chip.chk{font-style:italic;box-shadow:0 0 0 1.5px var(--danger) inset}
 .chip.conflict{box-shadow:inset 0 0 0 1.5px var(--danger)}
 .chip.sel{outline:2px solid var(--ink);outline-offset:1px}
@@ -727,6 +734,10 @@ function render(){
   /* garder la position de défilement horizontal des tableaux larges (ex. Synthèse du recrutement) */
   const SCR='.tablewrap,.gridwrap,.kanban,.rooms';const vNow=curView();const scr=S._scrView===vNow?[...m.querySelectorAll(SCR)].map(el=>[el.scrollLeft,el.scrollTop]):[];S._scrView=vNow;
   m.innerHTML=html;
+  try{let hf=document.getElementById('helpfab');if(!hf){hf=document.createElement('div');hf.id='helpfab';hf.innerHTML='<div class="hp"></div><button type="button" aria-label="Aide sur cette page" title="Aide sur cette page">?</button>';document.body.appendChild(hf);hf.querySelector('button').addEventListener('click',()=>hf.classList.toggle('open'))}
+    const hp=hf.querySelector('.hp');hp.innerHTML='<b class="t">À savoir sur cette page</b>';
+    const hs=curView()==='guide'?[]:[...m.querySelectorAll('.help, p.muted')].filter(e=>!e.closest('table,.card,#layer,form,.kpi,.kpis,.legend,details,.rp-row,.empty,.toolbar,.selbar')&&!e.classList.contains('vars')&&e.innerText.trim().length>25);
+    hs.forEach(e=>hp.appendChild(e));hf.style.display=hs.length?'':'none';if(!hs.length)hf.classList.remove('open')}catch(e){}
   if(scr.length){const els=m.querySelectorAll(SCR);scr.forEach(([l,tp],i)=>{const el=els[i];if(el){el.scrollLeft=l;el.scrollTop=tp}})}
   m.className=(canEditUI()?'can-edit ':'')+((S.sel&&curView()==='planning')?'placing':'');
   if(keep){const el=m.querySelector(`[data-keep="${keep.k}"]`);if(el){el.focus();try{el.setSelectionRange(keep.s,keep.s)}catch(e){}}}
@@ -808,9 +819,10 @@ function habCell(hab,d,s,P,hits){if(!hab)return'';const o=hab.reg[d.id+'_'+s.id]
   return`${hits.length?'':`<span class="chip c-${P.categorie||'autre'}" title="Présente ${o.n} semaine${o.n>1?'s':''} sur ${hab.nb} sur ce créneau"><i></i>Présente</span>`}<div class="muted" style="font-size:11px;line-height:1.3;margin-top:2px">(${esc(roomsJoin(ids))})</div>`}
 function habResume(hab){const C=cfg();const parts=C.jours.map(d=>{const cs=C.creneaux.filter(s=>hab.reg[d.id+'_'+s.id]);if(!cs.length)return'';return d.label.toLowerCase()+(cs.length===C.creneaux.length?'':' '+cs.map(s=>s.label.toLowerCase()).join(', '))}).filter(Boolean);
   return parts.length?`présente habituellement le ${parts.join(', le ')} <span class="muted">(d'après les ${hab.nb} semaines autour d'aujourd'hui, quelle que soit la salle)</span>`:`pas de jour régulier sur les ${hab.nb} dernières semaines`}
-function pvModes(team){return [['global','Planning de la semaine'],['salle','Une salle'],['membre','Par personne']].concat(team?[]:[['agenda','Présences du mois'],['libres','Créneaux libres'],['secr','Secrétariat']])}
+function pvModes(team){return [['global','Par semaine'],['salle','Par salle'],['membre','Par personne']].concat(team?[]:[['libres','Créneaux libres'],['secr','Secrétariat']])}
 function vPlanning(){
-  if(!isTeamR()&&['agenda','secr'].includes(S.pv.mode)){ensureTeam();if(typeof ensureRemp==='function')ensureRemp();
+  if(S.pv.mode==='agenda')S.pv.mode='global';
+  if(!isTeamR()&&['secr'].includes(S.pv.mode)){ensureTeam();if(typeof ensureRemp==='function')ensureRemp();
     const sw=`<div class="toolbar"><div class="seg">${pvModes(false).map(([k,l])=>`<button class="${S.pv.mode===k?'on':''}" data-pvmode="${k}">${l}</button>`).join('')}</div></div>`;
     return vAgenda('',S.pv.mode==='secr'?'acc':'',pageHead('Planning des salles',S.pv.mode==='secr'?'Qui est à l’accueil, jour par jour':'Qui est là, jour par jour (absences et remplacements compris)')+sw)}
   const C=cfg();const w=S.week;const cells=cellsFor(w);const st=stats(cells);const conf=conflicts(cells);
@@ -835,7 +847,7 @@ function vPlanning(){
     ${S.sel.from?`<button class="btn ${S.copyMode?'':'on'}" data-act="mode-move">Déplacer</button><button class="btn ${S.copyMode?'on':''}" data-act="mode-copy">Copier</button><button class="btn" data-act="toggle-prov">${S.sel.entry.endsWith('?')?'Confirmer':'Marquer « à confirmer »'}</button><button class="btn" data-act="remove-sel">Retirer du créneau</button>${!isTeamR()&&!S.sel.entry.startsWith('txt:')&&S.equipe[S.sel.entry.replace(/\?$/,'')]?'<button class="btn" data-act="sel-abs">Absence / vacances</button>':''}`:''}
     <button class="btn" data-act="desel" style="margin-left:auto">Terminer (Échap)</button></div>`}
   else if(edit){selbar=`<div class="muted" style="font-size:12.5px;margin-bottom:12px">Cliquez sur un nom puis sur un créneau pour le déplacer · glissez-déposez (Alt pour copier) · double-clic pour « à confirmer » · cliquez un nom puis la croix × (ou touche Suppr) pour retirer.</div>`}
-  else if(canEditUI()&&!team){selbar=`<div class="note" style="font-size:12.5px;margin-bottom:12px">Le planning se remplit tout seul depuis <a href="#equipe">Équipe</a> : salle et jours dans la fiche (« Présence »), changement de quelques jours dans « Exception ponctuelle », congés et absences dans « Absences &amp; remplacements » (par la praticienne elle-même ou le secrétariat).</div>`}
+  else if(canEditUI()&&!team){selbar=`<div class="note help" style="font-size:12.5px;margin-bottom:12px">Le planning se remplit tout seul depuis <a href="#equipe">Équipe</a> : salle et jours dans la fiche (« Présence »), changement de quelques jours dans « Exception ponctuelle », congés et absences dans « Absences &amp; remplacements » (par la praticienne elle-même ou le secrétariat).</div>`}
   // grille
   let g=`<div class="gridwrap"><table class="grid"><thead><tr><th class="corner" rowspan="2"></th>${C.jours.map((d,i)=>`<th class="day" colspan="${C.creneaux.length}">${d.label}${w!=='type'?`<span>${frD(addDays(w,i),{day:'numeric',month:'short'})}</span>`:''}</th>`).join('')}</tr>
   <tr>${C.jours.map(()=>C.creneaux.map((s,i)=>`<th class="slot ${i===C.creneaux.length-1?'pm':''}" title="${esc(s.horaire||'')}">${esc(s.label)}</th>`).join('')).join('')}</tr></thead><tbody>`;
